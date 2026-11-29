@@ -1,0 +1,26 @@
+/* MiniMath dans le site (29/11/2026). Couleurs du site (variables --c-*) : la fenêtre suit le mode clair ou sombre ;
+   l'aperçu est une feuille blanche dans les deux, comme dans MiniMath (« exactement ce que verront les élèves »). */
+
+.mm-field {
+  display: block; width: 100%; min-height: 84px; padding: 14px 16px; font-size: 26px;
+  border: 1px solid rgb(var(--c-line)); border-radius: 12px; outline: none;
+  background: rgb(var(--c-surface)); color: rgb(var(--c-ink));
+  --caret-color: rgb(var(--c-brand)); --selection-background-color: rgb(var(--c-brand-soft));
+  --placeholder-color: rgb(var(--c-ink-faint)); --contains-highlight-background-color: transparent;
+  transition: border-color .15s, box-shadow .15s;
+}
+.mm-field:focus-within { border-color: rgb(var(--c-brand)); box-shadow: 0 0 0 3px rgb(var(--c-brand) / .15); }
+.mm-field::part(menu-toggle), .mm-field::part(virtual-keyboard-toggle) { display: none; }
+@media (pointer: coarse) { .mm-field::part(virtual-keyboard-toggle) { display: flex; } }
+@media (max-width: 640px) { .mm-field { font-size: 22px; } }
+
+.mm-key { font-size: 17px; }
+.mm-key .katex { font-size: 1em; }
+
+.mm-preview {
+  display: flex; align-items: center; justify-content: center; min-height: 76px; padding: 12px 16px; overflow-x: auto;
+  border: 1px solid #e7e3dc; border-radius: 12px; background: #fff; color: #1a1a1a; font-size: 21px;
+}
+.mm-preview.is-inline { justify-content: flex-start; }
+.mm-preview .katex-display { margin: 0; }
+.mm-preview .katex-error { font-family: ui-monospace, monospace; font-size: 13px; }

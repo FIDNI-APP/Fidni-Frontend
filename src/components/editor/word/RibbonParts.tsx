@@ -87,7 +87,7 @@ export const MenuButton: React.FC<Omit<BtnProps, 'onClick' | 'buttonRef' | 'expa
     <>
       <B {...btn} caret buttonRef={ref} expanded={open} onClick={() => setOpen((v) => !v)} />
       <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} placement={placement}
-        className={`wd-menu ${panelClassName}`}>
+        className={`wd-menu fd-clair fd-fixe ${panelClassName}`}>
         {open && children(() => setOpen(false))}
       </FloatingPanel>
     </>

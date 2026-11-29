@@ -42,7 +42,12 @@ export interface EditorUi {
   latex?: { exportTex: () => void };
   /** Renuméroter les équations (1), (2)… dans l'ordre du document. */
   renumberEquations?: () => void;
+  /** MiniMath (29/11/2026) : la grande fenêtre d'équation ; absente = pas autorisé (administrateurs seulement). */
+  openMiniMath?: (req: MiniMathRequest) => void;
 }
+
+/** Formule à écrire dans MiniMath : `pos` = celle du document à remplacer ; sans `pos`, une nouvelle formule. */
+export interface MiniMathRequest { latex: string; display: boolean; pos?: number }
 
 export interface Ctx {
   editor: Editor;
@@ -158,6 +163,15 @@ const COMMANDS: CommandSpec[] = [
     } },
   { id: 'insert.variationTable', label: 'Tableau de variations / de signes', location: 'Insertion › Symboles',
     run: (c) => { c.eq?.close('after'); c.ui.openVariationTable?.(); }, enabled: (c) => !!c.ui.openVariationTable },
+  // L'équation ouverte est refermée d'abord (le champ de la fenêtre prend le curseur), puis remplacée à sa place.
+  { id: 'tools.miniMath', label: 'Écrire une formule avec MiniMath', location: 'Équation › Outils', enabled: (c) => !!c.ui.openMiniMath,
+    run: (c) => {
+      const eq = c.eq;
+      if (!eq) { c.ui.openMiniMath?.({ latex: '', display: false }); return; }
+      const req = { latex: eq.latex(), display: eq.display, pos: eq.pos() };
+      eq.close('after');
+      c.ui.openMiniMath?.(req.latex.trim() ? req : { latex: '', display: req.display });
+    } },
   { id: 'insert.inlineFormula', label: 'Formule LaTeX ($…$)', location: 'Insertion › Symboles', hidden: true, enabled: inText,
     run: (c, p) => { const tex = str(p, 'latex'); if (tex) chain(c).insertMath(tex, p?.display === true).run(); } },
 

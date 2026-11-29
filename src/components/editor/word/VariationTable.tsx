@@ -160,7 +160,7 @@ export const VariationTableDialog: React.FC<{ initial?: TVSpec | null; onSubmit:
 
   return (
     <div className="wd-overlay wd-menu-host" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="wd-dialog flex max-h-[88vh] flex-col" style={{ width: 'min(860px, 100%)', padding: 0 }} role="dialog" aria-label="Tableau de variations">
+      <div className="wd-dialog fd-clair fd-fixe flex max-h-[88vh] flex-col" style={{ width: 'min(860px, 100%)', padding: 0 }} role="dialog" aria-label="Tableau de variations">
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <h2 className="flex-1 text-[15px] font-semibold text-ink">Tableau de variations / de signes</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="wd-small"><X className="h-4 w-4" /></button>

@@ -30,6 +30,9 @@ export const useAuth = () => {
   return context;
 };
 
+/** Comme useAuth, sans exiger le fournisseur (composants réutilisés hors de l'application : éditeurs, aperçus). */
+export const useAuthOptional = () => useContext(AuthContext);
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);

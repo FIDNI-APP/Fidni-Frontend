@@ -32,6 +32,8 @@ export interface ActiveEquation {
   latex: () => string;
   setLatex: (latex: string) => void;
   close: (where?: 'before' | 'after') => void;
+  /** Position du nœud dans le document (MiniMath la reprend après avoir refermé l'équation). */
+  pos: () => number | undefined;
 }
 
 export interface EquationNodeOptions {
@@ -146,6 +148,7 @@ export const EquationNode = MathNode.extend<EquationNodeOptions>({
           options.onActive?.(handle());
         },
         close: (where = 'after') => close(where),
+        pos,
       });
 
       const close = (where: 'before' | 'after' = 'after') => {

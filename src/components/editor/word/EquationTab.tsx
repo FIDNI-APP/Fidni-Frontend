@@ -9,12 +9,12 @@ import { AlignCenter, AlignLeft, ChevronDown, ChevronUp, Code2, Columns3, Hash, 
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { BUILT_INS, STRUCTURES, SYMBOL_SETS, forPreview, templateById, type MathGallery } from './mathGallery';
 import { mathFormulaCategories } from '../editorConfig';
-import { Group, MenuButton, MenuHeading, SmallButton, Tex, keepFocus } from './RibbonParts';
+import { BigButton, Group, MenuButton, MenuHeading, SmallButton, Tex, keepFocus } from './RibbonParts';
+import { MiniMathIcon } from '../minimath/MiniMathIcon';
 import type { Ctx, Params } from './commands';
 import { isActive, isEnabled } from './commands';
 
 type Run = (id: string, params?: Params) => void;
-
 // ─────────────────────────────── Mes formules : favoris (étoile) et récentes (comme MathType)
 
 interface Saved { tex: string; label: string }
@@ -109,7 +109,7 @@ const StructureMenu: React.FC<{ gallery: MathGallery; onPick: (id: string) => vo
 );
 
 /** Équations prêtes : celles de wordcraft, puis les modèles du programme. */
-const BuiltInMenu: React.FC<{ run: Run; close: () => void; inEquation: boolean }> = ({ run, close, inEquation }) => (
+const BuiltInMenu: React.FC<{ run: Run; close: () => void; inEquation: boolean; onMiniMath?: () => void }> = ({ run, close, inEquation, onMiniMath }) => (
   <div className="w-[min(380px,calc(100vw-16px))]">
     <div className="max-h-[min(520px,65vh)] overflow-y-auto p-1.5">
       <MenuHeading>Équations prêtes</MenuHeading>
@@ -140,13 +140,18 @@ const BuiltInMenu: React.FC<{ run: Run; close: () => void; inEquation: boolean }
         <button type="button" onMouseDown={keepFocus} onClick={() => { run('insert.equation'); close(); }} className="wd-menu-item font-semibold">
           <Sigma className="h-4 w-4" /> Insérer une nouvelle équation <span className="wd-menu-hint">Alt+=</span>
         </button>
+        {onMiniMath && (
+          <button type="button" onMouseDown={keepFocus} onClick={() => { close(); onMiniMath(); }} className="wd-menu-item font-semibold">
+            <MiniMathIcon small /> Écrire avec MiniMath
+          </button>
+        )}
       </div>
     )}
   </div>
 );
 
 /** Insertion › Symboles › Équation : bouton partagé (haut = nouvelle équation, bas = équations prêtes). */
-export const EquationInsertButton: React.FC<{ run: Run; disabled?: boolean }> = ({ run, disabled }) => {
+export const EquationInsertButton: React.FC<{ run: Run; disabled?: boolean; miniMath?: boolean }> = ({ run, disabled, miniMath }) => {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -159,8 +164,9 @@ export const EquationInsertButton: React.FC<{ run: Run; disabled?: boolean }> = 
         onClick={() => setOpen((v) => !v)} className="wd-split-bottom">
         Équation <ChevronDown className="inline h-3 w-3" />
       </button>
-      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="wd-menu">
-        {open && <BuiltInMenu run={run} close={() => setOpen(false)} inEquation={false} />}
+      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="wd-menu fd-clair fd-fixe">
+        {open && <BuiltInMenu run={run} close={() => setOpen(false)} inEquation={false}
+          onMiniMath={miniMath ? () => run('tools.miniMath') : undefined} />}
       </FloatingPanel>
     </div>
   );
@@ -177,7 +183,7 @@ const StructureButton: React.FC<{ gallery: MathGallery; run: Run }> = ({ gallery
         <span className="wd-struct-pic"><Tex tex={gallery.picture} /></span>
         <span className="wd-struct-label">{gallery.label} <ChevronDown className="inline h-3 w-3" /></span>
       </button>
-      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="wd-menu">
+      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="wd-menu fd-clair fd-fixe">
         {open && <StructureMenu gallery={gallery} onPick={(id) => { run('equation.insertStructure', { id }); setOpen(false); }}
           onTex={(tex) => { run('equation.insertStructure', { tex }); setOpen(false); }} />}
       </FloatingPanel>
@@ -292,6 +298,10 @@ export const EquationTab: React.FC<{ ctx: Ctx; run: Run }> = ({ ctx, run: baseRu
       <MenuButton big label="Équation" icon={<Tex tex="\sum_{i=1}^{n}" />} title="Équations prêtes">
         {(close) => <BuiltInMenu run={run} close={close} inEquation />}
       </MenuButton>
+      {ctx.ui.openMiniMath && (
+        <BigButton label="MiniMath" title="Écrire cette équation en grand dans MiniMath (aperçu, copie pour Word)"
+          icon={<MiniMathIcon />} onClick={() => run('tools.miniMath')} />
+      )}
       <div className="wd-stack">
         <MenuButton label="LaTeX" showLabel icon={<Code2 className="h-4 w-4" />} title="Voir et modifier le code LaTeX">
           {(close) => <LatexPanel ctx={ctx} close={close} />}

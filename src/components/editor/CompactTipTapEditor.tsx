@@ -38,6 +38,8 @@ import { EquationNode, type ActiveEquation } from './word/EquationNode';
 import { TV_MARK } from './word/tvMark';
 import { PageSpacers } from '@/components/paper/livePagination';
 import { FrenchTypography } from './word/frenchTypography';
+import { useMiniMathHost } from './minimath/useMiniMathHost';
+import { MiniMathIcon } from './minimath/MiniMathIcon';
 
 // Éditeur « façon Word » (12/10/2026) : chargés seulement quand on s'en sert (équation ouverte, plein écran).
 const EquationRibbon = lazy(() => import('./word/EquationRibbon'));
@@ -578,6 +580,9 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
   // Champ retiré de la page (question supprimée) : la barre partagée se vide.
   useEffect(() => () => { if (sharedRef.current?.active === myId) sharedRef.current.setActive(null); }, [myId]);
 
+  // MiniMath (29/11/2026) : réservé aux administrateurs, dans les éditeurs « façon Word » seulement.
+  const miniMathHost = useMiniMathHost(editor, { enabled: word, atEnd: () => !touched.current });
+
   if (!editor) return null;
 
   // Le focus de TipTap attend l'image suivante : les touches tapées entre-temps étaient perdues
@@ -626,6 +631,21 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
       <Sigma className="h-4 w-4" /> Formule
     </ToolbarButton>
   );
+  // MiniMath (administrateurs) : un bouton EN PLUS de « Équation ». Équation ouverte : elle est refermée puis
+  // reprise dans la grande fenêtre ; sinon, une nouvelle formule au curseur (ou à la fin, comme « Équation »).
+  const openMiniMath = miniMathHost.openMiniMath;
+  const miniMathButton = openMiniMath && (
+    <ToolbarButton label="MiniMath : écrire la formule en grand (aperçu, copie pour Word)" wide active={miniMathHost.isOpen}
+      onClick={() => {
+        if (!eq) { openMiniMath({ latex: '', display: false }); return; }
+        const req = { latex: eq.latex(), display: eq.display, pos: eq.pos() };
+        eq.close('after');
+        openMiniMath(req.latex.trim() ? req : { latex: '', display: req.display });
+      }}>
+      <MiniMathIcon small />
+      <span className="hidden sm:inline">MiniMath</span>
+    </ToolbarButton>
+  );
   const tableButton = word && (
     <ToolbarButton label="Tableau de variations / de signes" wide onClick={() => { eq?.close('after'); setTv({}); }}>
       <span className="text-[13px] leading-none">↗↘</span> <span className="hidden sm:inline">Tableau de var.</span>
@@ -638,7 +658,7 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
   );
   // Équation ouverte : l'onglet Équation sous la barre (galeries de structures, symboles, options).
   const equationRibbon = word && eq && (
-    <Suspense fallback={null}><EquationRibbon editor={editor} eq={eq} /></Suspense>
+    <Suspense fallback={null}><EquationRibbon editor={editor} eq={eq} onMiniMath={miniMathHost.openMiniMath} /></Suspense>
   );
 
   const composerPanel = composer && (
@@ -674,6 +694,7 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
       <ToolbarButton label="Image" onClick={() => fileRef.current?.click()}><ImageIcon className="h-4 w-4" /></ToolbarButton>
       <Divider />
       {formulaButton}
+      {miniMathButton}
       {tableButton}
       <ToolbarButton label="Encarts" wide buttonRef={calloutRef} active={showCallouts} onClick={() => setShowCallouts((v) => !v)}>
         <MessageSquare className="h-4 w-4" /> Encarts <ChevronDown className={`h-3 w-3 transition-transform ${showCallouts ? 'rotate-180' : ''}`} />
@@ -753,6 +774,8 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
         </Suspense>,
         document.body,
       )}
+
+      {miniMathHost.element}
 
       {/* Plein écran : le champ dans l'éditeur de documents complet ; chaque modification revient au champ. */}
       {fullscreen && createPortal(
