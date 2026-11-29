@@ -4,7 +4,7 @@
  * importée ici : elles sont chargées avec la fenêtre). Ajouter une nouveauté = une entrée ici + une ligne côté serveur.
  */
 export type SceneId = 'apercu' | 'faibles' | 'chapitres' | 'temps' | 'sombre-bascule' | 'sombre-contenu' | 'sombre-reglage'
-  | 'video';
+  | 'video' | 'merci' | 'corriger';
 
 /** Bouton de la dernière étape : une page à ouvrir, le mode sombre à mettre (`dejaLabel` s'il l'est déjà), ou un lien
  *  extérieur (`href`, nouvel onglet). */
@@ -46,6 +46,17 @@ export const NOUVEAUTES: Record<string, Nouveaute> = {
       { scene: 'sombre-bascule', titre: 'Le mode sombre est arrivé', texte: 'Touche la lune en haut de l’écran : tout FIDNI passe en sombre, plus doux pour les yeux le soir.' },
       { scene: 'sombre-contenu', titre: 'Tes exercices aussi', texte: 'Énoncés, corrigés, Ma progression : tout se lit en sombre. Les figures gardent leur fond blanc.' },
       { scene: 'sombre-reglage', titre: 'Clair, sombre ou système', texte: 'Le soleil te ramène au clair. Dans Paramètres, « Système » suit le réglage de ton téléphone.' },
+    ],
+  },
+  // Récompense (28/11/2026) : seulement les élèves à qui l'équipe a offert 3 corrections « Corriger ma copie »
+  // (temps de travail, forum, signalement corrigé ; le motif exact est dans leur message de l'équipe).
+  'recompense-correction-2026-11': {
+    id: 'recompense-correction-2026-11',
+    sujet: 'Un cadeau pour vous',
+    cta: { label: 'Choisir un devoir', to: '/exams' },
+    etapes: [
+      { scene: 'merci', titre: 'Merci, vous faites vivre FIDNI', texte: 'Pour votre travail, votre aide sur le forum ou une erreur que vous nous avez signalée, nous vous offrons 3 corrections de votre copie.' },
+      { scene: 'corriger', titre: 'Comment ça marche', texte: 'Faites un devoir sur une feuille, touchez « Corriger ma copie » en bas à droite et prenez votre copie en photo. Vous voyez vos points, question par question.' },
     ],
   },
   // Vidéo de présentation sur YouTube (15/10/2026) : pour tous les comptes, avant les autres fenêtres (serveur).
