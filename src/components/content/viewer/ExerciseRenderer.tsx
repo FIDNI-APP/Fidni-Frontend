@@ -24,7 +24,8 @@
  */
 
 import { effetResultat } from '@/lib/effetsBoutons';
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { carteRenvois, encadrerReponse, useFormulesLarges, useRenvois } from '@/lib/solutionsLisibles';
 import { Check, RotateCcw, Eye, EyeOff, Flag, CheckCheck, Contrast, ChevronDown, Lightbulb } from 'lucide-react';
 import TipTapRenderer from '@/components/editor/TipTapRenderer';
 import type { ContentBlock, AssessmentStatus } from '@/types/content';
@@ -83,6 +84,19 @@ interface ExerciseRendererProps {
   /** « reading » : rendu de la page d'un contenu (voir l'en-tête du fichier). Défaut : rendu compact des listes. */
   variant?: 'default' | 'reading' | 'sheet';
 }
+
+/** Renvois « d'après 4.1 » (29/11/2026) : numéro affiché (« 4.1 », « 4 ») → id de la question, pour ce rendu. */
+export const RenvoisContext = createContext<Map<string, string> | null>(null);
+
+/** Solution (ou indication) affichée : encadré « Réponse » autour de la conclusion, renvois cliquables. */
+const SolutionHtml: React.FC<{ content?: ContentBlock; className?: string; reponse?: boolean }> = ({ content, className, reponse = true }) => {
+  const cibles = useContext(RenvoisContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const html = useMemo(() => (reponse ? encadrerReponse(content?.html) : content?.html || ''), [content?.html, reponse]);
+  useRenvois(ref, cibles, [html, cibles]);
+  if (!html) return null;
+  return <div ref={ref}><RenderContent content={{ ...(content as ContentBlock), html }} className={className} /></div>;
+};
 
 /** Ancre d'une question (onglet Activité → « Revoir la question »). */
 export const questionAnchor = (path: string) => `question-${path.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
@@ -343,7 +357,7 @@ const InlineSolution: React.FC<{ solution?: ContentBlock; hint?: ContentBlock; i
         </div>
       )}
       <div className="text-[13px] font-semibold text-brand-hover mb-1">{t('Solution')}</div>
-      <RenderContent content={solution} className="prose-sm" />
+      <SolutionHtml content={solution} className="prose-sm" />
       {/* Au toucher, le drapeau de la question est ici (il n'est plus à côté de l'énoncé). */}
       {onReport && (
         <button type="button" onClick={(e) => { e.stopPropagation(); onReport(); }}
@@ -512,7 +526,7 @@ const ReadingHint: React.FC<{ hint: ContentBlock }> = ({ hint }) => (
       <p className="mb-1 flex items-center gap-1.5 text-[12.5px] font-medium text-ink-faint">
         <Lightbulb className="h-3.5 w-3.5" aria-hidden /> {t('Indication')}
       </p>
-      <RenderContent content={hint} />
+      <SolutionHtml content={hint} reponse={false} />
     </div>
   </div>
 );
@@ -525,7 +539,7 @@ const ReadingSolution: React.FC<{ solution?: ContentBlock; footer?: React.ReactN
       <span className="absolute inset-y-0 start-0 w-[3px] bg-brand" aria-hidden />
       <div className="fd-sol min-w-0 px-4 pb-3.5 pt-3 sm:px-5 sm:pb-4">
         <p className="mb-1 text-[12.5px] font-medium text-brand-hover">{t('Solution')}</p>
-        <RenderContent content={solution} />
+        <SolutionHtml content={solution} />
       </div>
       {footer ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line px-4 py-2.5 sm:px-5">{footer}</div>
@@ -970,6 +984,11 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   onReport,
   variant = 'default',
 }) => {
+  // Renvois : la numérotation de ce rendu, plus celle du devoir entier (« question B4 ») fournie par ExamView.
+  const parent = useContext(RenvoisContext);
+  const cibles = useMemo(() => new Map([...(parent ?? []), ...carteRenvois(structure, questionAnchor)]), [structure, parent]);
+  const racine = useRef<HTMLDivElement>(null);
+  useFormulesLarges(racine);
   if (!structure || !structure.blocks || structure.blocks.length === 0) {
     return (
       <div className="text-center text-ink-faint py-8">
@@ -985,7 +1004,8 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
   const Heading = sheet ? SheetSectionHeading : reading ? ReadingSectionHeading : SectionHeading;
 
   return (
-    <div className={isCompact ? 'content-compact-view fd-ltr bg-white rounded-xl border border-line' : sheet ? 'fd-read fd-sheet' : reading ? 'fd-read' : 'fd-ltr'}>
+    <RenvoisContext.Provider value={cibles}>
+    <div ref={racine} className={isCompact ? 'content-compact-view fd-ltr bg-white rounded-xl border border-line' : sheet ? 'fd-read fd-sheet' : reading ? 'fd-read' : 'fd-ltr'}>
       {isCompact && <CompactStyles />}
       <div className={isCompact ? 'p-4' : ''}>
         {(() => {
@@ -1027,6 +1047,7 @@ export const ExerciseRenderer: React.FC<ExerciseRendererProps> = ({
         })()}
       </div>
     </div>
+    </RenvoisContext.Provider>
   );
 };
 

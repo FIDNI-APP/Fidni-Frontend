@@ -10,6 +10,7 @@ import { ROMAN } from '@/lib/paperFont';
 import type { SheetBlock } from './PagedSheet';
 import { ImpressionVisu } from '@/components/lesson/visualisations/outils';
 import { notionDuTexte } from '@/components/lesson/visualisations/useVisualisations';
+import { encadrerReponse } from '@/lib/solutionsLisibles';
 
 export type SolutionsMode = 'none' | 'end' | 'inline';
 
@@ -152,7 +153,7 @@ const Solution: React.FC<{ content?: RichText }> = ({ content }) =>
   content?.html ? (
     <div className="fp-sol">
       <span className="fp-sol-label">Solution</span>
-      <Rich content={content} />
+      <Rich content={{ html: encadrerReponse(content.html) }} />
     </div>
   ) : null;
 
