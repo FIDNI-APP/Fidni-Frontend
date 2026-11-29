@@ -16,13 +16,14 @@ import SceneSombreBascule from './scene/SceneSombreBascule';
 import SceneSombreContenu from './scene/SceneSombreContenu';
 import SceneSombreReglage from './scene/SceneSombreReglage';
 import SceneVideo from './scene/SceneVideo';
+import { SceneCorriger, SceneMerci } from './scene/SceneRecompense';
 import { t } from '@/i18n';
 
 // `onCta` : une scène cliquable (la miniature de la vidéo) fait comme le bouton principal.
 const SCENES: Record<SceneId, React.FC<{ onCta?: () => void }>> = {
   apercu: SceneApercu, faibles: SceneFaibles, chapitres: SceneChapitres, temps: SceneTemps,
   'sombre-bascule': SceneSombreBascule, 'sombre-contenu': SceneSombreContenu, 'sombre-reglage': SceneSombreReglage,
-  video: SceneVideo,
+  video: SceneVideo, merci: SceneMerci, corriger: SceneCorriger,
 };
 
 export type Fin = 'cta' | 'fermee';
