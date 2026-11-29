@@ -414,7 +414,8 @@ export const templateById = (id: string) => ALL.find((x) => x.id === id);
 export const forEditing = (tex: string) => tex.replace(/⬚/g, '\\placeholder{}');
 
 /** Modèle → LaTeX des vignettes KaTeX : un carré gris par case vide. */
-export const forPreview = (tex: string) => tex.replace(/⬚/g, '{\\color{#9a958c}\\square}');
+// Gris moyen (29/11/2026) : #9a958c, trop pâle sur les vignettes, donnait des cases presque invisibles.
+export const forPreview = (tex: string) => tex.replace(/⬚/g, '{\\color{#6b6862}\\square}');
 
 /** Recherche (« Rechercher une commande ») : tous les modèles et équations prêtes, avec leur nom. */
 export const searchableEquations = () => [

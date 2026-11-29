@@ -26,6 +26,7 @@ import { useLivePagination } from '@/components/paper/livePagination';
 import { DENSITIES, SHEET_CONTENT_CSS, densityVars } from '@/components/paper/sheetStyles';
 import { sheetHeaderBlocks } from '@/components/paper/paperBlocks';
 import { printPage, saveFile } from '@/lib/native';
+import { useMiniMathHost } from '../minimath/useMiniMathHost';
 import './word.css';
 
 export interface WordEditorProps {
@@ -73,7 +74,7 @@ const EnteteDialog: React.FC<{ value: Entete; onSubmit: (e: Entete) => void; onC
   const [v, setV] = useState<Entete>(value);
   return (
     <div className="wd-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form className="wd-dialog" style={{ width: 'min(560px, 100%)' }} role="dialog" aria-label="En-tête FIDNI"
+      <form className="wd-dialog fd-clair fd-fixe" style={{ width: 'min(560px, 100%)' }} role="dialog" aria-label="En-tête FIDNI"
         onSubmit={(e) => { e.preventDefault(); onSubmit({ ...v, actif: true }); }}>
         <h2 className="text-[15px] font-semibold text-ink">En-tête FIDNI</h2>
         <p className="mt-1 text-[12.5px] text-ink-faint">Imprimé en haut de la première page, comme sur les feuilles d’exercices FIDNI.</p>
@@ -215,7 +216,7 @@ const CommandSearch: React.FC<{ run: (id: string, p?: Params) => void; onClose: 
   const pick = (i: number) => { const r = results[i]; if (!r) return; onClose(); window.setTimeout(r.exec, 0); };
   return (
     <div className="wd-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="wd-palette" role="dialog" aria-label="Rechercher une commande">
+      <div className="wd-palette fd-clair fd-fixe" role="dialog" aria-label="Rechercher une commande">
         <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
           <Search className="h-4 w-4 text-ink-faint" />
           <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="Que voulez-vous faire ? (ex. : gras, tableau, intégrale, matrice)"
@@ -250,7 +251,7 @@ const LinkDialog: React.FC<{ initial: string; onSubmit: (url: string) => void; o
   const [url, setUrl] = useState(initial);
   return (
     <div className="wd-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form className="wd-dialog" role="dialog" aria-label="Lien" onSubmit={(e) => { e.preventDefault(); onSubmit(url.trim()); }}>
+      <form className="wd-dialog fd-clair fd-fixe" role="dialog" aria-label="Lien" onSubmit={(e) => { e.preventDefault(); onSubmit(url.trim()); }}>
         <h2 className="text-[15px] font-semibold text-ink">Lien</h2>
         <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Adresse" className="wd-input mt-3 w-full"
           onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }} />
@@ -364,6 +365,8 @@ export const WordEditor: React.FC<WordEditorProps> = ({
     onUpdate: ({ editor: ed }) => onChangeRef.current(toStoredHtml(ed.getHTML())),
   });
   editorRef.current = editor;
+  // MiniMath (29/11/2026) : la grande fenêtre d'équation, pour les administrateurs.
+  const miniMath = useMiniMathHost(editor);
 
   // Relit l'état à chaque transaction (boutons actifs, onglet Tableau, compteur de mots).
   const state = useEditorState({
@@ -539,6 +542,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
       toggle: () => setEntete({ ...entete, actif: !entete.actif }),
       edit: () => setEnteteDialog(true),
     } : undefined,
+    openMiniMath: miniMath.openMiniMath,
   };
   const ctx: Ctx | null = editor ? { editor, eq, ui } : null;
   const ctxRef = useRef(ctx);
@@ -550,6 +554,8 @@ export const WordEditor: React.FC<WordEditorProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (palette || link) return;
       const target = e.target as HTMLElement | null;
+      // Fenêtre MiniMath ouverte par-dessus : ses touches lui appartiennent.
+      if (target?.closest?.('.mm-dialog')) return;
       // Dans une équation ouverte, seules les commandes globales passent (MathLive garde ses touches).
       const inMath = !!target?.closest?.('math-field');
       const hit = SHORTCUTS.find((s) => s.test(e));
@@ -622,7 +628,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   if (!editor || !ctx) return null;
 
   return (
-    <div className="wd-root">
+    <div className="wd-root fd-clair fd-fixe">
       {titleBar && <div className="wd-titlebar">{titleBar}</div>}
       <Ribbon ctx={ctx} run={run} tab={tab} setTab={setTab} inTable={!!state?.inTable} />
 
@@ -693,6 +699,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
           setTv(null);
         }} />
       )}
+      {miniMath.element}
       {enteteDialog && <EnteteDialog value={entete} onClose={() => setEnteteDialog(false)} onSubmit={(e) => { setEntete(e); setEnteteDialog(false); }} />}
       {link !== null && (
         <LinkDialog initial={link} onClose={() => { setLink(null); editor.commands.focus(); }} onSubmit={(url) => {

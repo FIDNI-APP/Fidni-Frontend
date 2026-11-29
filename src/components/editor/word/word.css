@@ -2,6 +2,10 @@
 
 .wd-root { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #f2f1ee; color: #1a1a1a; }
 
+/* Mode sombre (29/11/2026, « les formules sont blanches ») : l'éditeur de documents, le ruban d'équation, ses menus et
+   ses fenêtres restent clairs comme la feuille (classes .fd-clair .fd-fixe posées dans les composants). Leur texte est
+   l'encre : avant, les vignettes et symboles héritaient du texte clair de la page, blanc sur fond blanc. */
+.wd-ribbon, .wd-menu, .wd-dialog, .wd-palette { color: #1a1a1a; }
 /* Barre de titre */
 .wd-titlebar { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .35rem .75rem; background: #1a7a4a; color: #fff; }
 
@@ -66,13 +70,13 @@
 .wd-structures .wd-group-body { gap: .1rem; }
 .wd-struct { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .15rem; min-width: 50px; height: 68px; padding: .25rem .25rem; border-radius: .45rem; color: #33302b; }
 .wd-struct-label { font-size: 11px; line-height: 1.1; white-space: pre-line; text-align: center; }
-.wd-struct-pic { display: flex; align-items: center; justify-content: center; width: 46px; height: 34px; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 1px #efece6; font-size: 11px; }
-.wd-sym { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 3px; background: #fff; font-size: 12px; box-shadow: inset 0 0 0 1px #efece6; overflow: hidden; }
+.wd-struct-pic { display: flex; align-items: center; justify-content: center; width: 46px; height: 34px; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 1px #efece6; font-size: 13px; }
+.wd-sym { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 3px; background: #fff; font-size: 14px; box-shadow: inset 0 0 0 1px #efece6; overflow: hidden; }
 .wd-sym:hover { box-shadow: inset 0 0 0 1.5px #1a7a4a; }
 .wd-chip { padding: .2rem .6rem; border-radius: 999px; font-size: 12px; font-weight: 600; color: #6b6862; }
 .wd-chip:hover { background: #f2f1ee; color: #1a1a1a; }
 .wd-chip.is-active { background: #1a1a1a; color: #fff; }
-.wd-tile { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: .25rem; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 1px #efece6; overflow: hidden; font-size: 13px; }
+.wd-tile { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: .25rem; border-radius: 4px; background: #fff; box-shadow: inset 0 0 0 1px #efece6; overflow: hidden; font-size: 16px; }
 .wd-tile-wrap { position: relative; display: block; }
 .wd-tile-wrap .wd-tile { width: 100%; }
 .wd-fav { position: absolute; top: 2px; right: 2px; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
@@ -189,7 +193,9 @@
 .wd-doc .ProseMirror-selectednode { outline: none; }
 .wd-doc:focus, .wd-doc:focus-visible { outline: none; }
 .wd-doc p:has(> .math-node-display) > .ProseMirror-separator, .wd-doc p:has(> .math-node-display) > .ProseMirror-trailingBreak { display: none !important; }
-.wd-mathfield { display: inline-block; min-width: 2.5em; max-width: 100%; padding: 0 2px; border: 0; background: transparent; font-size: 1.1em; outline: none; vertical-align: middle; }
+/* color: inherit — MathLive met `color: fieldtext` (couleur système), blanche dès que la page est en mode sombre :
+   l'équation qu'on tapait était invisible sur la feuille blanche (29/11/2026). Elle prend la couleur du texte autour. */
+.wd-mathfield { display: inline-block; min-width: 2.5em; max-width: 100%; padding: 0 2px; border: 0; background: transparent; color: inherit; font-size: 1.1em; outline: none; vertical-align: middle; }
 .math-node-display .wd-mathfield { display: block; width: 100%; text-align: center; font-size: 1.2em; }
 .wd-mathfield::part(virtual-keyboard-toggle), .wd-mathfield::part(menu-toggle) { display: none; }
 @media (pointer: coarse) { .wd-mathfield::part(virtual-keyboard-toggle) { display: flex; } }

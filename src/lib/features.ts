@@ -53,6 +53,13 @@ export function canCreateContent(user: RoleUser): boolean {
   return isModerator(user);
 }
 
+/** MiniMath (29/11/2026) : l'éditeur d'équations de Natsu, façon MathType, dans l'écriture des contenus et des documents.
+ *  Les administrateurs d'abord (Natsu : « après on verra pour les autres enseignants ») ; c'est un bouton EN PLUS,
+ *  l'équation dans la ligne et ses galeries restent comme avant. Pour l'ouvrir aux profs : isTeacherOrAdmin(user). */
+export function canUseMiniMath(user: RoleUser): boolean {
+  return !!user?.is_superuser;
+}
+
 /** « Mes documents » et outils prof : enseignant déclaré ou équipe (serveur : IsTeacherOrAdmin). */
 export function isTeacherOrAdmin(user: RoleUser): boolean {
   return user?.profile?.user_type === 'teacher' || isModerator(user);

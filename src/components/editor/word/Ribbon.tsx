@@ -64,7 +64,7 @@ const Picker: React.FC<{ label: string; value: string; width: number; options: {
         onClick={() => setOpen((v) => !v)} className="wd-picker" style={{ width }}>
         <span className="truncate">{current}</span><span aria-hidden className="opacity-60">▾</span>
       </button>
-      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="wd-menu max-h-80 overflow-y-auto p-1" matchWidth={false}>
+      <FloatingPanel anchorRef={ref} open={open} onClose={() => setOpen(false)} className="wd-menu fd-clair fd-fixe max-h-80 overflow-y-auto p-1" matchWidth={false}>
         {open && options.map((o) => (
           <MenuItem key={o.value || 'defaut'} active={o.value === value} onClick={() => { onPick(o.value); setOpen(false); }}>
             <span style={fontPreview && o.value ? { fontFamily: o.value } : undefined}>{o.label}</span>
@@ -237,7 +237,7 @@ const InsertTab: React.FC<{ ctx: Ctx; run: Run }> = ({ ctx, run }) => {
         </MenuButton>
       </Group>
       <Group label="Symboles">
-        <EquationInsertButton run={run} disabled={off} />
+        <EquationInsertButton run={run} disabled={off} miniMath={!!ctx.ui.openMiniMath} />
         <Cmd ctx={ctx} run={run} id="insert.variationTable" big label="Tableau de var." icon={<span className="wd-tv-icon"><Tex tex="\nearrow\searrow" /></span>} />
       </Group>
     </>
