@@ -17,7 +17,8 @@ import type { AssessmentStatus, ContentExam } from '@/types/content';
 import type { ExerciseBlock, FlexibleExerciseStructure } from '../editor/FlexibleExerciseEditor';
 import { renderContentHtml } from '@/components/editor/TipTapRenderer';
 import { AdSlot } from '@/components/ads/AdSlot';
-import ExerciseRenderer, { type AssessHandler, type AssessManyHandler } from './ExerciseRenderer';
+import ExerciseRenderer, { questionAnchor, RenvoisContext, type AssessHandler, type AssessManyHandler } from './ExerciseRenderer';
+import { carteRenvois } from '@/lib/solutionsLisibles';
 import { SignupCard } from '@/components/auth/SignupPrompt';
 import { useHideMobileTabBar } from '@/components/layout/nav';
 import { DIFFICULTY, feltTooltip } from '@/components/content/listing/listingUtils';
@@ -202,6 +203,8 @@ export const ExamView: React.FC<Props> = ({
 }) => {
   const structure = content.structure as unknown as FlexibleExerciseStructure | undefined;
   const { intro, parts } = useMemo(() => splitExam(structure), [structure]);
+  // Renvois d'une partie à l'autre (« question B4 », « partie A (question 1) ») : numérotation du devoir entier.
+  const renvoisDevoir = useMemo(() => carteRenvois(structure, questionAnchor, false), [structure]);
   const durationMin = Number(content.duration_minutes) || 0;
   const [showAll, setShowAll] = useState(false);
   // Feuille (comme le PDF, par défaut) ou lecture détaillée ; plein écran (27/11/2026).
@@ -480,6 +483,7 @@ export const ExamView: React.FC<Props> = ({
 
   // Le sujet : une seule feuille, la fiche en tête (comme la copie distribuée en classe), puis les exercices.
   const sujet = (
+    <RenvoisContext.Provider value={renvoisDevoir}>
     <section className="overflow-hidden rounded-2xl border border-line bg-white sm:rounded-3xl">
       <div className={`border-b border-line bg-[#fcfbf9] px-4 sm:px-8 ${feuille ? 'py-4' : 'py-5 sm:py-6'}`} data-tour="examen-fiche">
         {feuille ? (
@@ -555,6 +559,7 @@ export const ExamView: React.FC<Props> = ({
       </div>
       {footer}
     </section>
+    </RenvoisContext.Provider>
   );
 
   return (

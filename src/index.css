@@ -632,3 +632,35 @@ a:active { opacity: .72; }
   .fd-parcours-valide, .fd-parcours-panneau { animation: none; }
   .fd-parcours-barre { transition: none; }
 }
+
+/* Solutions lisibles (29/11/2026) : la conclusion dans un encadré « Réponse », les renvois « d'après 4.1 » cliquables,
+   et un fondu sur le bord d'une formule centrée qui dépasse (elle défile). Couleurs en jetons : mode sombre compris. */
+.fd-reponse {
+  margin-top: .7em; padding: .5em .85em .6em; border-radius: 10px;
+  background: rgb(var(--c-brand-soft)); border: 1px solid rgb(var(--c-brand-line));
+}
+.fd-reponse .fd-reponse-titre {
+  margin: 0 0 .1em !important; font: 600 12px/1.45 var(--fd-sans); letter-spacing: .01em; color: rgb(var(--c-brand-hover));
+}
+.fd-reponse > p:last-child { margin-bottom: 0 !important; }
+a.fd-renvoi {
+  color: rgb(var(--c-brand-hover)); text-decoration: underline; text-decoration-style: dotted;
+  text-underline-offset: 3px; cursor: pointer; font-weight: 600;
+}
+a.fd-renvoi:hover { text-decoration-style: solid; }
+.math-display.fd-deborde:not(.fd-fin) {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.math-display.fd-deborde.fd-debut:not(.fd-fin) {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+.math-display.fd-deborde.fd-debut.fd-fin {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px);
+  mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+@media print {
+  .fd-reponse { background: none; border: 1px solid #1a7a4a; }
+  a.fd-renvoi { color: inherit; text-decoration: none; font-weight: inherit; }
+}
