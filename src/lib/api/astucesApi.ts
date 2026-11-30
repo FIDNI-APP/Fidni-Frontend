@@ -40,6 +40,10 @@ export interface AstucesReponse {
   peut_modifier: boolean;
   /** Équipe : chapitres du niveau, pour l'éditeur. */
   chapitres_niveau?: string[];
+  /** Niveau demandé (30/11/2026 : astuces de tous les niveaux). */
+  niveau?: string;
+  /** Les quatre niveaux du programme, dans l'ordre, avec leur nombre d'astuces. */
+  niveaux?: FiltreCompte[];
 }
 
 export async function getAstuces(niveau?: string): Promise<AstucesReponse> {
@@ -75,6 +79,8 @@ export interface AstuceSaisie {
   piege: string;
   sur_le_site: AstuceReference[];
   publie: boolean;
+  /** Nouvelle astuce : son niveau (celui de la page). */
+  niveau?: string;
 }
 
 export interface EtatAstuces { ouvert: boolean; peut_modifier: boolean }

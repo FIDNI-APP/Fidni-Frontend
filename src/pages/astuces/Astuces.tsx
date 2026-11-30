@@ -1,7 +1,9 @@
 /**
  * Astuces (bêta du 27/11/2026) — Natsu : « une section astuces : pour chaque chapitre, des techniques
  * selon le type de question […] expliquer pourquoi on a utilisé l'absurde […] très clair, bien catégorisé, avec des
- * filtres ». Première version : 2ème Bac SM, chapitres des DS n° 1 et n° 2.
+ * filtres ». Première version : 2ème Bac SM, chapitres des DS n° 1 et n° 2 ; depuis le 30/11/2026, les quatre niveaux
+ * (choix du niveau en haut, celui de l'élève par défaut, ?niveau=… dans l'adresse) et tous les chapitres qui ont des
+ * exercices sur le site. Dans le menu, sous « Quiz par chapitre » (Mon suivi).
  *
  * Une astuce se lit en six blocs : quand y penser (les indices de l'énoncé), pourquoi ça marche, la méthode, un exemple
  * corrigé, le piège, et les questions du site où elle sert. Filtres : chapitre, type de question, technique, recherche ;
@@ -34,6 +36,9 @@ const Html: React.FC<{ html: string; className?: string; as?: 'div' | 'span' }> 
 
 const sansAccents = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+// Tous les niveaux depuis le 30/11/2026 (Natsu : \u00ab pour tous les chapitres manquants et pour tous les niveaux \u00bb).
+const NIVEAUX = ['Tronc commun Sciences', '1\u00e8re Bac SM', '2\u00e8me Bac SM', '2\u00e8me Bac PC/SVT'];
+
 export default function Astuces() {
   const { user, isLoading } = useAuth();
   const [donnees, setDonnees] = useState<AstucesReponse | null>(null);
@@ -47,12 +52,17 @@ export default function Astuces() {
   const technique = params.get('technique') || '';
   const q = params.get('q') || '';
   const ouverte = params.get('astuce') || '';
+  // Niveau : celui de l'adresse, sinon celui de l'élève, sinon la 2ème Bac SM (le premier niveau qui a eu des astuces).
+  const niveauEleve = user?.profile?.class_level_name ?? '';
+  const niveau = [params.get('niveau'), niveauEleve].find((n) => !!n && NIVEAUX.includes(n)) || '2ème Bac SM';
 
   const admin = isModerator(user);
   useEffect(() => {
     if (isLoading) return;
-    getAstuces().then(setDonnees).catch((e) => (e?.response?.status === 403 ? setRefuse(true) : setErreur(true)));
-  }, [isLoading, user?.id]);
+    setDonnees(null);
+    setErreur(false);
+    getAstuces(niveau).then(setDonnees).catch((e) => (e?.response?.status === 403 ? setRefuse(true) : setErreur(true)));
+  }, [isLoading, user?.id, niveau]);
   const equipe = !!donnees?.peut_modifier && admin;
 
   const basculerOuverture = async () => {
@@ -67,7 +77,7 @@ export default function Astuces() {
     return { ...d, astuces: [...liste].sort((x, y) => (x.rang_chapitre ?? 99) - (y.rang_chapitre ?? 99) || (x.ordre ?? 0) - (y.ordre ?? 0)) };
   });
   const enregistrer = async (slug: string | null, saisie: AstuceSaisie) => {
-    const a = slug ? await modifierAstuce(slug, saisie) : await creerAstuce(saisie);
+    const a = slug ? await modifierAstuce(slug, saisie) : await creerAstuce({ ...saisie, niveau });
     remplacer(a, slug ?? undefined);
     setEdition(null);
     changer('astuce', a.slug);
@@ -131,8 +141,24 @@ export default function Astuces() {
           {equipe && <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[12px] font-semibold text-gold-strong">{t('bêta')}</span>}
         </div>
         <p className="mt-1.5 text-[15px] text-ink-soft">{t('Les techniques à connaître, rangées par type de question.')}</p>
-        <p className="mt-0.5 text-[13px] text-ink-faint">{t('2ème Bac SM · chapitres des DS n° 1 et n° 2')}</p>
       </header>
+
+      {/* Niveau (30/11/2026) : un niveau à la fois ; changer de niveau efface les autres filtres. */}
+      <div className="mt-5 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Niveau')}>
+        {NIVEAUX.map((n) => {
+          const actif = n === niveau;
+          const nombre = donnees?.niveaux?.find((x) => x.nom === n)?.nombre;
+          return (
+            <button key={n} type="button" role="radio" aria-checked={actif}
+              onClick={() => setParams(new URLSearchParams({ niveau: n }), { replace: true })}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13.5px] font-semibold transition-colors ${
+                actif ? 'border-brand bg-brand-soft text-brand-hover' : 'border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
+              {t(n)}
+              {nombre !== undefined && <span className={`fd-nums text-[12px] font-normal ${actif ? 'text-brand-hover/70' : 'text-ink-faint'}`}>{nombre}</span>}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Équipe : qui voit la section, et nouvelle astuce. */}
       {equipe && donnees && (
@@ -187,7 +213,7 @@ export default function Astuces() {
         {filtre && (
           <div className="mt-3 flex items-center justify-between text-[13px]">
             <span className="text-ink-faint fd-nums">{visibles.length > 1 ? t('{n} astuces', { n: visibles.length }) : t('{n} astuce', { n: visibles.length })}</span>
-            <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })}
+            <button type="button" onClick={() => setParams(new URLSearchParams({ niveau }), { replace: true })}
               className="inline-flex items-center gap-1 font-medium text-ink-soft hover:text-ink"><X className="h-3.5 w-3.5" /> {t('Effacer les filtres')}</button>
           </div>
         )}
@@ -195,7 +221,8 @@ export default function Astuces() {
 
       {erreur && <p className="mt-8 text-center text-[14px] text-ink-faint">{t('Les astuces ne se chargent pas. Réessaie plus tard.')}</p>}
       {!donnees && !erreur && <p className="mt-8 text-center text-[14px] text-ink-faint">{t('Chargement…')}</p>}
-      {donnees && !visibles.length && <p className="mt-8 text-center text-[14px] text-ink-faint">{t('Aucune astuce avec ces filtres.')}</p>}
+      {donnees && !donnees.astuces.length && <p className="mt-8 text-center text-[14px] text-ink-faint">{t('Pas encore d’astuces pour ce niveau.')}</p>}
+      {donnees && !!donnees.astuces.length && !visibles.length && <p className="mt-8 text-center text-[14px] text-ink-faint">{t('Aucune astuce avec ces filtres.')}</p>}
 
       {parChapitre.map((g) => (
         <section key={g.nom} className="mt-9">
