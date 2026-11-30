@@ -581,6 +581,9 @@ a:active { opacity: .72; }
 .fd-editor .math-node-display .katex-display { margin: 0; }
 .fd-editor .math-node:hover { background: #eaf3ed; box-shadow: 0 0 0 1px #cfe6d8; }
 .fd-editor .math-node.is-selected { background: #eaf3ed; box-shadow: 0 0 0 2px #1a7a4a; }
+/* Feuille blanche en mode sombre (30/11/2026) : le survol vert foncé du mode sombre (mode-sombre.css) passait sous une
+   formule à l'encre noire, illisible. Sur la feuille, le survol et la sélection restent ceux du mode clair. */
+.dark .fd-editor.fd-editor-paper .math-node:hover, .dark .fd-editor.fd-editor-paper .math-node.is-selected { background: #eaf3ed; }
 .fd-editor .ProseMirror-selectednode { outline: none; }
 /* Encarts (théorème, définition…) */
 .fd-editor [data-callout-type] { border-radius: .5rem; padding: .75rem; margin: .75rem 0; border-left: 4px solid; }

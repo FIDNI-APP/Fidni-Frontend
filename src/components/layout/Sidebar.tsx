@@ -87,8 +87,6 @@ const WORK_GROUP: NavGroup = {
     { to: '/lessons', label: 'Leçons', icon: LessonIcon, match: ['/lessons', '/lesson'], exclude: NEW_CONTENT, levels: '/lessons' },
     { to: '/parcours', label: 'Parcours', icon: Route, match: ['/parcours', '/learning-path'] },
     { to: '/exercises', label: 'Exercices', icon: BookOpen, match: ['/exercises', '/exercise', '/new', '/edit'], exclude: NEW_CONTENT, levels: '/exercises' },
-    // Astuces : bêta du 27/11/2026, l'équipe seulement (filtrée plus bas).
-    { to: '/astuces', label: 'Astuces', icon: Lightbulb, match: ['/astuces'], beta: true },
     { to: '/exams', label: 'Devoirs (DS)', icon: APlusIcon, match: ['/exams', '/exam'], exclude: ['/exams/nationaux', ...NEW_CONTENT], levels: '/exams' },
     { to: '/exams/nationaux', label: 'Bac national', icon: Landmark, match: ['/exams/nationaux'] },
     { to: '/concours', label: 'Concours', icon: Trophy, match: ['/concours'] },
@@ -117,6 +115,9 @@ const FOLLOW_GROUP: NavGroup = {
     { to: '/progression', label: 'Ma progression', icon: TrendingUp, match: ['/progression'] },
     { to: '/reviser', label: 'Réviser', icon: CalendarCheck, match: ['/reviser', '/revisions', '/revision-lists', '/profile/revision-lists'] },
     { to: '/skill-iq', label: 'Quiz par chapitre', icon: Brain, match: ['/skill-iq'], nouveau: 'quiz' },
+    // Astuces (bêta du 27/11/2026) : sous les quiz depuis le 30/11 (Natsu : « Travailler » était trop chargé).
+    // L'équipe toujours, les autres membres quand l'équipe a ouvert la section (filtré plus bas).
+    { to: '/astuces', label: 'Astuces', icon: Lightbulb, match: ['/astuces'], beta: true },
     { to: '/enregistrements', label: 'Mes enregistrements', icon: BookmarkIcon, match: ['/enregistrements', '/saved', '/notebooks'] },
   ],
 };
@@ -286,16 +287,19 @@ const SidebarInner: React.FC<{
 
   const groups = useMemo(() => {
     // Parcours n'est pas terminé : entrée visible des admins seulement (lib/features.ts).
-    const work = { ...WORK_GROUP, items: WORK_GROUP.items.filter((it) => (showParcours || it.to !== '/parcours') && (!it.beta || equipe || (it.to === '/astuces' && astucesOuvertes)))
-      // La mention « bêta » ne s'affiche que pour l'équipe.
-      .map((it) => (it.beta && !equipe ? { ...it, beta: false } : it)) };
+    // Entrées en bêta (Astuces) : l'équipe toujours, les autres quand la section est ouverte ; « bêta » affiché à l'équipe seulement.
+    const beta = (g: NavGroup): NavGroup => ({ ...g, items: g.items
+      .filter((it) => !it.beta || equipe || (it.to === '/astuces' && astucesOuvertes))
+      .map((it) => (it.beta && !equipe ? { ...it, beta: false } : it)) });
+    const work = { ...WORK_GROUP, items: WORK_GROUP.items.filter((it) => showParcours || it.to !== '/parcours') };
+    const follow = beta(FOLLOW_GROUP);
     if (!isAuthenticated) return [HOME_GROUP, work, { ...COMMUNITY_GROUP, items: COMMUNITY_GROUP.items.filter((it) => !it.membres) }];
     if (teacherTools) {
       // « Ajouter un contenu » : l'équipe seulement pour l'instant (12/10/2026).
       const tools = { ...TEACHER_GROUP, items: TEACHER_GROUP.items.filter((it) => canCreate || it.to !== '/exercises/new') };
-      return [HOME_GROUP, work, COMMUNITY_GROUP, tools, FOLLOW_GROUP];
+      return [HOME_GROUP, work, COMMUNITY_GROUP, tools, follow];
     }
-    return hasClassroom ? [HOME_GROUP, work, COMMUNITY_GROUP, FOLLOW_GROUP, CLASS_GROUP] : [HOME_GROUP, work, COMMUNITY_GROUP, FOLLOW_GROUP];
+    return hasClassroom ? [HOME_GROUP, work, COMMUNITY_GROUP, follow, CLASS_GROUP] : [HOME_GROUP, work, COMMUNITY_GROUP, follow];
   }, [isAuthenticated, showParcours, hasClassroom, teacherTools, canCreate, equipe, astucesOuvertes]);
 
   // Section imposée par la page (ex. un sujet du Bac national, sous /exams/123 comme un DS) :
