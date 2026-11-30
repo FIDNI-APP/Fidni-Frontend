@@ -172,6 +172,8 @@ export const SHEET_PAGES_CSS = `
     box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.06);
     /* Feuilles hors de l'écran : pas dessinées (une longue série reste fluide). */
     content-visibility: auto; contain-intrinsic-size: auto 210mm auto 297mm; }
+  /* Mesure des formules juste avant l'impression (lib/impressionKatex.ts) : toutes les feuilles sont mises en page. */
+  .fd-mesure-impression .fp-page { content-visibility: visible; }
   .fp-page-foot { position: absolute; display: flex; justify-content: space-between; gap: 12px;
     font-family: 'DM Sans', sans-serif; font-size: 8pt; color: #9a958c; white-space: nowrap; }
   .fp-page-foot span:first-child { overflow: hidden; text-overflow: ellipsis; }

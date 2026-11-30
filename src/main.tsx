@@ -9,6 +9,7 @@ import './index.css';
 import './styles/mode-sombre.css';
 import { isNativeApp, nativePlatform } from './lib/native';
 import { installerEffetsBoutons } from './lib/effetsBoutons';
+import { installerImpressionKatex } from './lib/impressionKatex';
 
 // Application iPhone : la page passe sous la barre du bas (env(safe-area-inset-bottom), déjà géré par la barre
 // d'onglets) ; la barre d'état reste hors de la page (FidniViewController, ios/App/App/FidniNative.swift).
@@ -20,6 +21,8 @@ if (nativePlatform === 'ios') {
 document.addEventListener('touchstart', () => {}, { passive: true });
 
 installerEffetsBoutons();
+// Racines et vecteurs : tracés ramenés à leur vraie largeur avant d'imprimer (lib/impressionKatex.ts).
+installerImpressionKatex();
 
 // Pas de <StrictMode> : en mode développement, il exécute chaque effet deux fois
 // (double requête, double chargement). fidni.fr étant servi par le serveur de dev

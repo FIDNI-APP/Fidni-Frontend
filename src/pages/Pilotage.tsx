@@ -51,7 +51,7 @@ import { LiveActivity } from '@/components/pilotage/LiveActivity';
 import { MemberJournal } from '@/components/pilotage/MemberJournal';
 import { LivePill } from '@/components/pilotage/LivePill';
 import { useLivePilotage, type LiveData, type LiveStatus } from '@/components/pilotage/livePilotage';
-import { PAGES, pageInfo } from '@/lib/usage';
+import { UsageEspaces, type CorrectionsOffertes } from '@/components/pilotage/UsageEspaces';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 
 interface ContentRef { id: number; type: string; title: string; url: string }
@@ -81,6 +81,8 @@ interface Overview {
   recherches?: Recherches | null;
   /** Téléphone, tablette, ordinateur (14/11/2026). */
   appareils?: AppareilsStats;
+  /** « Corriger ma copie » donnée à des élèves (01/12/2026). */
+  corrections_offertes?: CorrectionsOffertes;
 }
 interface FilterValue { filter: string; type: 'exercise' | 'exam' | 'lesson'; value: string; label: string; count: number; visits: number; anon: number }
 interface UserRow {
@@ -190,6 +192,16 @@ function normalizeOverview(raw: unknown, requestedDays: number): Overview {
       ? list(raw.nouveautes, (n) => ({ id: str(n.id, '?'), depuis: str(n.depuis, ''), comptes: num(n.comptes), vue: num(n.vue),
         finie: num(n.finie), cta: num(n.cta), passee: num(n.passee) }))
       : undefined,
+    corrections_offertes: isObj(raw.corrections_offertes) ? {
+      eleves: num(raw.corrections_offertes.eleves), offertes: num(raw.corrections_offertes.offertes),
+      utilisees: num(raw.corrections_offertes.utilisees), eleves_utilise: num(raw.corrections_offertes.eleves_utilise),
+      recompense: {
+        eleves: num(obj(raw.corrections_offertes.recompense).eleves),
+        utilisees: num(obj(raw.corrections_offertes.recompense).utilisees),
+        eleves_utilise: num(obj(raw.corrections_offertes.recompense).eleves_utilise),
+        fenetre_vue: num(obj(raw.corrections_offertes.recompense).fenetre_vue),
+      },
+    } : undefined,
   };
 }
 
@@ -397,22 +409,6 @@ const OverviewTab: React.FC<{
 
 /* ───────────────────────────── Usage ───────────────────────────── */
 
-/** Un segment « Trier par » / « Regrouper par » : deux ou trois choix, un seul actif. */
-function Segmented<T extends string>({ value, options, onChange, label }: {
-  value: T; options: { key: T; label: string }[]; onChange: (v: T) => void; label: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl border border-line bg-[#faf9f7] p-0.5">
-      {options.map((o) => (
-        <button key={o.key} type="button" role="radio" aria-checked={value === o.key} onClick={() => onChange(o.key)}
-          className={`rounded-[10px] px-2.5 py-1 text-[12px] font-medium transition-colors ${value === o.key ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink'}`}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const Trend: React.FC<{ now: number; before: number | null }> = ({ now, before }) => {
   if (before === null || (now === 0 && before === 0)) return null;
   if (before === 0) return <span className="text-brand">nouveau</span>;
@@ -420,8 +416,6 @@ const Trend: React.FC<{ now: number; before: number | null }> = ({ now, before }
   if (pct === 0) return <span className="text-ink-faint">stable</span>;
   return <span className={pct > 0 ? 'text-brand' : 'text-[#a23b34]'}>{pct > 0 ? '↑' : '↓'} {Math.abs(pct)} %</span>;
 };
-
-const TOP_PAGES = 15;
 
 /** Libellé d'une ligne d'usage : un clic ouvre sa courbe (jour par jour, semaine par semaine). */
 const SerieLabel: React.FC<{ label: string; onOpen: () => void }> = ({ label, onOpen }) => (
@@ -432,226 +426,82 @@ const SerieLabel: React.FC<{ label: string; onOpen: () => void }> = ({ label, on
   </button>
 );
 
-const UsageTab: React.FC<{ data: Overview }> = ({ data }) => {
-  const [serie, setSerie] = useState<SerieTarget | null>(null);
-  const [featSort, setFeatSort] = useState<'membres' | 'fois'>('membres');
-  const [pageView, setPageView] = useState<'page' | 'rubrique'>('page');
-  const [allPages, setAllPages] = useState(false);
-  const active = Math.max(data.metrics.active.value, 1);
-  const since = dayLabel(data.usage_since, { day: 'numeric', month: 'long' });
+type UsageVue = 'espaces' | 'listes' | 'arrivee' | 'fenetres';
+const USAGE_VUES: { key: UsageVue; label: string }[] = [
+  { key: 'espaces', label: 'Par espace du site' },
+  { key: 'listes', label: 'Listes et recherches' },
+  { key: 'arrivee', label: 'Appareils et inscription' },
+  { key: 'fenetres', label: 'Fenêtres et avis' },
+];
 
-  const base = data.features.filter((f) => f.source === 'base')
-    .sort((a, b) => (featSort === 'membres' ? (b.users ?? 0) - (a.users ?? 0) : 0) || b.actions - a.actions);
-  const tracked = groupGestures(data.features.filter((f) => f.source === 'navigateur'));
-  const maxActions = Math.max(1, ...data.features.map((f) => f.actions));
-  const maxTracked = Math.max(1, ...tracked.map((f) => f.actions));
+/** Usage (refait le 01/12/2026, « trop de trucs ») : quatre vues au lieu d'une longue page. La première range tout
+ *  par espace du site, avec une recherche (components/pilotage/UsageEspaces) ; les autres reprennent les cartes. */
+const UsageTab: React.FC<{ data: Overview }> = ({ data }) => {
+  const [params, setParams] = useSearchParams();
+  const [serie, setSerie] = useState<SerieTarget | null>(null);
+  const vue = (USAGE_VUES.some((v) => v.key === params.get('vue')) ? params.get('vue') : 'espaces') as UsageVue;
+  const choisir = (v: UsageVue) => {
+    const next = new URLSearchParams(params);
+    if (v === 'espaces') next.delete('vue'); else next.set('vue', v);
+    setParams(next, { replace: true });
+  };
+  const since = dayLabel(data.usage_since, { day: 'numeric', month: 'long' });
   const filters = data.features.filter((f) => f.source === 'filtre');
   const maxFilter = Math.max(1, ...filters.map((f) => f.actions));
   const filterUses = filters.filter((f) => f.key !== 'tri' && f.key !== 'filtre-effacer').reduce((n, f) => n + f.actions, 0);
   const unusedFilters = filters.filter((f) => !f.actions).map((f) => f.label);
-  const unused = base.filter((f) => !f.users).map((f) => f.label);
-
-  const rows = pageView === 'page'
-    ? data.pages.map((p) => ({ key: p.page, label: pageInfo(p.page).label, sub: pageInfo(p.page).group, views: p.views, visits: p.visits }))
-    : Object.values(data.pages.reduce<Record<string, { key: string; label: string; sub: string; views: number; visits: number }>>((acc, p) => {
-      const g = pageInfo(p.page).group;
-      acc[g] ??= { key: g, label: g, sub: '', views: 0, visits: 0 };
-      acc[g].views += p.views;
-      acc[g].visits += p.visits;
-      return acc;
-    }, {})).sort((a, b) => b.views - a.views);
-  const maxViews = Math.max(1, ...rows.map((r) => r.views));
-  // Le serveur renvoie toutes les pages vues : les 15 premières, le reste replié. Avant, il s'arrêtait
-  // à 15 et une page peu vue (« Mes statistiques ») paraissait absente.
-  const shownRows = allPages ? rows : rows.slice(0, TOP_PAGES);
-  const visited = new Set(data.pages.map((p) => p.page));
-  const neverVisited = PAGES.filter((p) => !visited.has(p.pattern)).map((p) => p.label);
 
   return (
     <div className="space-y-4">
-    <p className="rounded-xl border border-line bg-[#faf9f7] px-4 py-2.5 text-[12.5px] text-ink-soft">
-      Tes clics d’administrateur ne sont pas comptés : pour tester une mesure, ouvre une fenêtre de navigation privée.
-    </p>
-    <div className="grid gap-4 lg:grid-cols-2 items-start">
-      <div className="flex min-w-0 flex-col gap-4">
-      <section className="fd-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="fd-display text-[16px] text-ink">Fonctionnalités</h2>
-            <p className="mt-0.5 text-[12px] text-ink-faint">
-              Membres qui s’en sont servis sur {data.days} j, sur {plural(data.metrics.active.value, ['membre actif', 'membres actifs'])}.
-            </p>
-          </div>
-          <Segmented label="Trier" value={featSort} onChange={setFeatSort}
-            options={[{ key: 'membres', label: 'Par membres' }, { key: 'fois', label: 'Par utilisations' }]} />
-        </div>
-        <ul className="mt-4 flex flex-col gap-3">
-          {base.map((f) => {
-            const users = f.users ?? 0;
-            const share = Math.round((users / active) * 100);
-            const width = featSort === 'membres' ? share : (f.actions / maxActions) * 100;
-            return (
-              <li key={`${f.source}:${f.key}`} className={users ? '' : 'opacity-60'}>
-                <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                  <SerieLabel label={f.label} onOpen={() => setSerie({ source: 'base', cle: f.key, label: f.label })} />
-                  <span className="fd-nums shrink-0 text-ink-faint">
-                    <b className="text-ink">{fmt(users)}</b> {users > 1 ? 'membres' : 'membre'} · {fmt(f.actions)} fois
-                    <span className="ms-2 text-[11.5px]"><Trend now={f.actions} before={f.previous} /></span>
-                  </span>
-                </div>
-                <div className="mt-1 h-1.5 rounded-full bg-[#f2f1ee]" title={`${share} % des membres actifs`}>
-                  <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${users || f.actions ? Math.max(width, 2) : 0}%` }} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {unused.length > 0 && (
-          <p className="mt-4 rounded-xl border border-[#ecdcb6] bg-gold-soft px-3.5 py-2.5 text-[12.5px] text-ink-soft">
-            <b className="text-ink">Personne ne s’en est servi :</b> {unused.join(', ')}. À rendre plus visible, ou à revoir.
-          </p>
-        )}
-
-        <h3 className="mt-6 text-[13px] font-semibold text-ink">Gestes mesurés dans le navigateur</h3>
-        <p className="mt-0.5 text-[12px] text-ink-faint">Depuis le {since}. « Visites » = une personne comptée une fois par jour.</p>
-        <ul className="mt-3 flex flex-col gap-2.5">
-          {tracked.map((f) => (
-            <li key={`${f.source}:${f.key}`} className={f.actions ? '' : 'opacity-60'}>
-              {f.details ? (
-                // Famille de gestes (16/10/2026) : le total, et le détail en dépliant. Pas de total des visites
-                // (une personne qui fait deux gestes de la famille serait comptée deux fois).
-                <details className="group">
-                  <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 text-[13px]">
-                    <span className="inline-flex items-center gap-1 font-medium text-ink">
-                      <ChevronRight className="h-3.5 w-3.5 text-ink-faint transition-transform group-open:rotate-90" aria-hidden />
-                      {f.label} <span className="text-[11.5px] font-normal text-ink-faint">({f.details.length})</span>
-                    </span>
-                    <span className="fd-nums shrink-0 text-ink-faint"><b className="text-ink">{fmt(f.actions)}</b> fois</span>
-                  </summary>
-                  <div className="mt-1 h-1.5 rounded-full bg-[#f2f1ee]">
-                    <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${f.actions ? Math.max((f.actions / maxTracked) * 100, 2) : 0}%` }} />
-                  </div>
-                  <ul className="mt-2 flex flex-col gap-1.5 border-s-2 border-[#efece6] ps-3">
-                    {f.details.map((d) => (
-                      <li key={d.key} className={`flex items-baseline justify-between gap-3 text-[12.5px] ${d.actions ? '' : 'opacity-60'}`}>
-                        <SerieLabel label={d.label} onOpen={() => setSerie({ source: 'navigateur', cle: d.key, label: d.label })} />
-                        <span className="fd-nums shrink-0 text-ink-faint">{fmt(d.actions)} fois · {fmt(d.visits ?? 0)} visites</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                <>
-                  <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                    <SerieLabel label={f.label} onOpen={() => setSerie({ source: 'navigateur', cle: f.key, label: f.label })} />
-                    <span className="fd-nums shrink-0 text-ink-faint"><b className="text-ink">{fmt(f.actions)}</b> fois · {fmt(f.visits ?? 0)} visites</span>
-                  </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-[#f2f1ee]">
-                    <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${f.actions ? Math.max((f.actions / maxTracked) * 100, 2) : 0}%` }} />
-                  </div>
-                </>
-              )}
-            </li>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Vues de l’usage" className="flex flex-wrap gap-1 rounded-xl border border-line bg-[#faf9f7] p-1">
+          {USAGE_VUES.map((v) => (
+            <button key={v.key} type="button" role="tab" aria-selected={vue === v.key} onClick={() => choisir(v.key)}
+              className={`rounded-[10px] px-3 py-1.5 text-[13px] font-medium transition-colors ${vue === v.key ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink'}`}>
+              {v.label}
+            </button>
           ))}
-        </ul>
-      </section>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-4">
-      {data.appareils && <ErrorBoundary variant="block" label="Appareils" resetKey={data.generated_at}><AppareilsCard data={data.appareils} days={data.days} /></ErrorBoundary>}
-      <section className="fd-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="fd-display text-[16px] text-ink">Pages visitées</h2>
-            <p className="mt-0.5 text-[12px] text-ink-faint">Sur {data.days} j, visiteurs compris, mesuré depuis le {since}.</p>
-          </div>
-          <Segmented label="Regrouper" value={pageView} onChange={setPageView}
-            options={[{ key: 'page', label: 'Par page' }, { key: 'rubrique', label: 'Par rubrique' }]} />
         </div>
-        {rows.length === 0 ? (
-          <p className="mt-4 text-[13px] text-ink-faint">Pas encore de visite enregistrée : la mesure a commencé le {since}.</p>
-        ) : (
-          <ol className="mt-4 flex flex-col gap-3">
-            {shownRows.map((r, i) => (
-              <li key={r.key}>
-                <div className="flex items-baseline gap-2 text-[13px]">
-                  <span className="fd-nums w-5 shrink-0 text-[11.5px] text-ink-faint">{i + 1}</span>
-                  {/* Par page : un clic ouvre sa courbe ; une rubrique (regroupement) n'en a pas. */}
-                  {pageView === 'page'
-                    ? <span className="min-w-0 flex-1"><SerieLabel label={r.label} onOpen={() => setSerie({ source: 'page', cle: r.key, label: r.label })} /></span>
-                    : <span className="min-w-0 flex-1 truncate text-ink">{r.label}</span>}
-                  {r.sub && <span className="hidden shrink-0 rounded-full bg-[#f2f1ee] px-2 py-0.5 text-[11px] text-ink-soft sm:inline">{r.sub}</span>}
-                  <span className="fd-nums shrink-0 text-end text-ink-faint"><b className="text-ink">{fmt(r.views)}</b> vues · {fmt(r.visits)} visites</span>
-                </div>
-                <div className="ms-7 mt-1 h-1.5 rounded-full bg-[#f2f1ee]">
-                  <div className="h-full rounded-full bg-ink/70 transition-[width] duration-500" style={{ width: `${Math.max((r.views / maxViews) * 100, 2)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-        {rows.length > TOP_PAGES && (
-          <button type="button" className="fd-btn-ghost mt-3 text-[12.5px]" onClick={() => setAllPages((v) => !v)}>
-            {allPages ? 'Replier' : `Voir les ${rows.length - TOP_PAGES} autres`}
-          </button>
-        )}
-        {rows.length > 0 && neverVisited.length > 0 && (
-          <p className="mt-4 rounded-xl border border-[#ecdcb6] bg-gold-soft px-3.5 py-2.5 text-[12.5px] text-ink-soft">
-            <b className="text-ink">Aucune visite sur {data.days} j :</b> {neverVisited.join(', ')}.
-          </p>
-        )}
-      </section>
-
-      {data.auth_doors && <ErrorBoundary variant="block" label="Portes d’inscription" resetKey={data.generated_at}><AuthDoorsCard doors={data.auth_doors} days={data.days} /></ErrorBoundary>}
-      {data.avis_diagnostics && <ErrorBoundary variant="block" label="Avis sur les diagnostics" resetKey={data.generated_at}><AvisDiagnosticsCard avis={data.avis_diagnostics} days={data.days} /></ErrorBoundary>}
-      {data.nouveautes && <ErrorBoundary variant="block" label="Fenêtres Nouveautés" resetKey={data.generated_at}><NouveautesCard nouveautes={data.nouveautes} days={data.days} /></ErrorBoundary>}
-      <ErrorBoundary variant="block" label="Recherches" resetKey={data.generated_at}><RecherchesCard recherches={data.recherches ?? null} valeurs={data.filter_values} days={data.days} /></ErrorBoundary>
-
+        <p className="text-[12px] text-ink-faint">Tes clics d’administrateur ne sont pas comptés.</p>
       </div>
-    </div>
-    <ErrorBoundary variant="block" label="Ce que les élèves choisissent dans les listes" resetKey={data.generated_at}>
-      <FiltersCard filters={filters} values={data.filter_values} days={data.days} filterUses={filterUses} unusedFilters={unusedFilters} maxFilter={maxFilter}
-        onOpenSerie={(f) => setSerie({ source: 'filtre', cle: f.key, label: f.label })} />
-    </ErrorBoundary>
-    {serie && <SerieModal target={serie} onClose={() => setSerie(null)} />}
+
+      {vue === 'espaces' && (
+        <ErrorBoundary variant="block" label="Usage par espace" resetKey={data.generated_at}>
+          <UsageEspaces features={data.features} pages={data.pages} days={data.days} since={since}
+            corrections={data.corrections_offertes} onOpenSerie={setSerie} />
+        </ErrorBoundary>
+      )}
+
+      {vue === 'listes' && (
+        <>
+          <ErrorBoundary variant="block" label="Ce que les élèves choisissent dans les listes" resetKey={data.generated_at}>
+            <FiltersCard filters={filters} values={data.filter_values} days={data.days} filterUses={filterUses} unusedFilters={unusedFilters} maxFilter={maxFilter}
+              onOpenSerie={(f) => setSerie({ source: 'filtre', cle: f.key, label: f.label })} />
+          </ErrorBoundary>
+          <ErrorBoundary variant="block" label="Recherches" resetKey={data.generated_at}><RecherchesCard recherches={data.recherches ?? null} valeurs={data.filter_values} days={data.days} /></ErrorBoundary>
+        </>
+      )}
+
+      {vue === 'arrivee' && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {data.appareils && <ErrorBoundary variant="block" label="Appareils" resetKey={data.generated_at}><AppareilsCard data={data.appareils} days={data.days} /></ErrorBoundary>}
+          {data.auth_doors && <ErrorBoundary variant="block" label="Portes d’inscription" resetKey={data.generated_at}><AuthDoorsCard doors={data.auth_doors} days={data.days} /></ErrorBoundary>}
+        </div>
+      )}
+
+      {vue === 'fenetres' && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {data.nouveautes && <ErrorBoundary variant="block" label="Fenêtres Nouveautés" resetKey={data.generated_at}><NouveautesCard nouveautes={data.nouveautes} days={data.days} /></ErrorBoundary>}
+          {data.avis_diagnostics && <ErrorBoundary variant="block" label="Avis sur les diagnostics" resetKey={data.generated_at}><AvisDiagnosticsCard avis={data.avis_diagnostics} days={data.days} /></ErrorBoundary>}
+        </div>
+      )}
+
+      {serie && <SerieModal target={serie} onClose={() => setSerie(null)} />}
     </div>
   );
 };
 
 type Feature = Overview['features'][number];
-
-// Gestes du navigateur regroupés par famille (16/10/2026, à la demande de Natsu : la liste était trop longue).
-// Une famille = une ligne (total des fois) ; son détail se déplie. Un geste hors famille reste seul.
-const FAMILLES: { key: string; label: string; cles: string[] }[] = [
-  { key: 'famille-visites', label: 'Visites guidées', cles: ['visite-auto', 'visite-guidee', 'visite-finie', 'visite-passee'] },
-  { key: 'famille-nouveautes', label: 'Fenêtre « Nouveautés »', cles: ['nouveautes-vue', 'nouveautes-finie', 'nouveautes-cta', 'nouveautes-passee'] },
-  { key: 'famille-epreuve', label: 'Épreuve d’examen', cles: ['epreuve-demarree', 'epreuve-terminee'] },
-  { key: 'famille-langue', label: 'Langue de l’interface', cles: ['langue-ar', 'langue-fr'] },
-  { key: 'famille-progression', label: 'Ma progression', cles: ['prog-onglet', 'prog-periode', 'prog-tuile', 'prog-jour', 'prog-chapitre', 'prog-temps-detail', 'prog-point-faible', 'prog-entrainer'] },
-  { key: 'famille-quiz', label: 'Quiz par chapitre', cles: ['quiz-decouvert', 'quiz-bandeau', 'quiz-repris', 'quiz-refait', 'quiz-dernier-resultat'] },
-  { key: 'famille-connexion', label: 'Connexion', cles: ['auth-ouverte', 'connexion-google'] },
-  { key: 'famille-accueil', label: 'Accueil', cles: ['accueil-reprendre', 'accueil-pour-toi', 'accueil-objectif', 'accueil-progression'] },
-  { key: 'famille-dossiers', label: 'Dossiers des listes', cles: ['dossier-chapitre', 'dossier-niveau', 'dossier-annee'] },
-  { key: 'famille-enseignants', label: 'Noms d’enseignants cliqués', cles: ['enseignant-carte', 'enseignant-page'] },
-];
-
-type GestureRow = Feature & { details?: Feature[] };
-
-function groupGestures(list: Feature[]): GestureRow[] {
-  const byKey = new Map(list.map((f) => [f.key, f]));
-  const used = new Set<string>();
-  const rows: GestureRow[] = [];
-  for (const fam of FAMILLES) {
-    const details = fam.cles.map((k) => byKey.get(k)).filter((f): f is Feature => !!f).sort((a, b) => b.actions - a.actions);
-    if (!details.length) continue;
-    details.forEach((d) => used.add(d.key));
-    rows.push({
-      key: fam.key, label: fam.label, source: 'navigateur', users: null, previous: null,
-      actions: details.reduce((n, d) => n + d.actions, 0), details,
-    });
-  }
-  return [...rows, ...list.filter((f) => !used.has(f.key))].sort((a, b) => b.actions - a.actions);
-}
 type ListKind = 'tout' | FilterValue['type'];
 const LIST_KINDS: { key: ListKind; label: string }[] = [
   { key: 'tout', label: 'Toutes les listes' }, { key: 'exercise', label: 'Exercices' }, { key: 'exam', label: 'Examens' }, { key: 'lesson', label: 'Leçons' },
