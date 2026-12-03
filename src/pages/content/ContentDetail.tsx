@@ -32,7 +32,8 @@ import { ChoixContacts } from '@/components/messages/parts';
 import { SalleTravail } from '@/components/messages/SalleTravail';
 import { messagerieApi, raisonRefus } from '@/lib/api/messagerieApi';
 import { useAuthModal } from '@/components/auth/AuthController';
-import { MESSAGERIE_ACTIVE, isModerator } from '@/lib/features';
+import { MESSAGERIE_ACTIVE, isModerator, isTeacherOrAdmin } from '@/lib/features';
+import { CopyContentDialog } from '@/components/content/viewer/CopyContentDialog';
 import { useBreadcrumb } from '@/contexts/BreadcrumbContext';
 import { ContentHeader } from '@/components/content/viewer/ContentHeader';
 import { ContentMainCard } from '@/components/content/viewer/ContentMainCard';
@@ -275,6 +276,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
   const [nudgeAsking, setNudgeAsking] = useState(false);
   // Épreuve d'examen en cours : « Où en es-tu ? » est masqué (rien ne doit détourner de la copie).
   const [examRunning, setExamRunning] = useState(false);
+  const [copying, setCopying] = useState(false);
   // Résultat donné pendant cette visite (pas celui chargé) : c'est là que le ressenti est demandé.
   const [statusChosen, setStatusChosen] = useState(false);
   useEffect(() => { setStatusChosen(false); }, [id]);
@@ -714,6 +716,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
 
   return (
     <div className="min-h-screen bg-paper pb-24">
+      {copying && <CopyContentDialog content={content} kind={contentType} onClose={() => setCopying(false)} />}
       {/* Titre de l'onglet (le serveur envoie déjà le même titre aux moteurs de recherche : config/seo.py). */}
       <Helmet>
         <title>{`${content.title} – ${config.title} | Fidni`}</title>
@@ -734,6 +737,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
           isAuthor={!!isAuthor || isModerator(user)}
           onDelete={handleDelete}
           onPrint={() => navigate(`${config.basePath}/${content.id}/pdf`)}
+          onCopy={isTeacherOrAdmin(user) && !examRunning ? () => setCopying(true) : undefined}
           onReport={openReport}
           activeTab={activeTab}
           onTabChange={(tab) => {

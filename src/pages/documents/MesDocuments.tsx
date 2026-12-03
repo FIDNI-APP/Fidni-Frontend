@@ -6,7 +6,8 @@
 import { confirmer } from '@/lib/confirmer';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Copy, FileDown, FilePlus2, FileText, Loader2, RotateCcw, Search, Sigma, Trash2 } from 'lucide-react';
+import { Copy, FileDown, FilePlus2, FileText, Loader2, RotateCcw, Search, Sigma, Trash2, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { t, dateLocale } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
@@ -60,11 +61,13 @@ export const MesDocuments: React.FC = () => {
       setCreating(false);
     }
   };
-  const duplicate = async (d: DocumentSummary) => {
+  // « Copier » (03/12/2026) : on nomme la copie, puis elle s'ouvre (préparer le DS suivant à partir d'un ancien).
+  const [copyOf, setCopyOf] = useState<DocumentSummary | null>(null);
+  const duplicate = async (d: DocumentSummary, title: string) => {
     try {
-      const copy = await documentsAPI.duplicate(d.id);
-      setDocs((list) => [{ ...d, id: copy.id, title: copy.title, updated_at: copy.updated_at, created_at: copy.created_at }, ...(list ?? [])]);
-      toast.success(t('Document dupliqué'));
+      const copy = await documentsAPI.duplicate(d.id, title);
+      toast.success(t('Copie créée. Tu peux la modifier.'));
+      navigate(`/documents/${copy.id}`);
     } catch { toast.error(t('La copie n’a pas pu être créée.')); }
   };
   const remove = async (d: DocumentSummary) => {
@@ -154,11 +157,15 @@ export const MesDocuments: React.FC = () => {
                     <span className="mt-1 block text-xs text-ink-soft">{t('Modifié {when}', { when: when(d.updated_at) })}</span>
                   </span>
                 </Link>
-                <div className="flex items-center">
-                  <button type="button" onClick={() => duplicate(d)} title={t('Dupliquer')} aria-label={t('Dupliquer {title}', { title: d.title })}
-                    className="grid h-10 w-10 place-items-center rounded-lg text-ink-soft hover:bg-paper focus-visible:outline-brand"><Copy size={16} /></button>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => setCopyOf(d)} title={t('Faire une copie à modifier')} aria-label={t('Copier {title}', { title: d.title })}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-[13.5px] font-medium text-ink-soft hover:bg-paper hover:text-ink focus-visible:outline-brand">
+                    <Copy size={16} /> <span className="hidden sm:inline">{t('Copier')}</span>
+                  </button>
                   <button type="button" onClick={() => remove(d)} title={t('Supprimer')} aria-label={t('Supprimer {title}', { title: d.title })}
-                    className="grid h-10 w-10 place-items-center rounded-lg text-ink-soft hover:bg-paper hover:text-[#a23b34] focus-visible:outline-brand"><Trash2 size={16} /></button>
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-[13.5px] font-medium text-ink-soft hover:bg-paper hover:text-[#a23b34] focus-visible:outline-brand">
+                    <Trash2 size={16} /> <span className="hidden sm:inline">{t('Supprimer')}</span>
+                  </button>
                 </div>
               </li>
             ))}
@@ -166,7 +173,42 @@ export const MesDocuments: React.FC = () => {
           {!shown.length && <p className="mt-6 text-center text-[13.5px] text-ink-faint">{t('Aucun document ne correspond à « {q} ».', { q })}</p>}
         </>
       )}
+      {copyOf && <CopyNameDialog source={copyOf} onClose={() => setCopyOf(null)} onSubmit={(title) => duplicate(copyOf, title)} />}
     </Page>
+  );
+};
+
+/** Nommer la copie d'un document avant de l'ouvrir. */
+const CopyNameDialog: React.FC<{ source: DocumentSummary; onClose: () => void; onSubmit: (title: string) => Promise<void> }> = ({ source, onClose, onSubmit }) => {
+  const [name, setName] = useState(`${source.title} (copie)`.slice(0, 200));
+  const [busy, setBusy] = useState(false);
+  return createPortal(
+    <div className="fd-opaque fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-[rgba(20,18,16,.34)] p-3 pt-[12vh]"
+      onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <form role="dialog" aria-modal="true" aria-labelledby="copie-doc-titre"
+        onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onSubmit(name.trim() || `${source.title} (copie)`); setBusy(false); }}
+        onKeyDown={(e) => { if (e.key === 'Escape' && !busy) onClose(); }}
+        className="w-[min(480px,100%)] rounded-2xl border border-line bg-surface p-5 text-ink shadow-[0_24px_64px_-16px_rgba(20,18,16,.45)]">
+        <div className="flex items-center gap-2">
+          <Copy className="h-5 w-5 text-brand" aria-hidden />
+          <h2 id="copie-doc-titre" className="text-[17px] font-semibold">{t('Faire une copie')}</h2>
+          <button type="button" onClick={onClose} aria-label={t('Fermer')} className="ms-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-faint hover:bg-paper hover:text-ink">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mt-1.5 text-[14px] text-ink-soft">{t('La copie s’ouvre tout de suite. L’original ne change pas.')}</p>
+        <label className="mt-4 block text-[14px] font-semibold text-ink" htmlFor="copie-doc-nom">{t('Nom de la copie')}</label>
+        <input id="copie-doc-nom" autoFocus onFocus={(e) => e.target.select()} value={name} maxLength={200} onChange={(e) => setName(e.target.value)}
+          className="mt-1.5 h-12 w-full rounded-xl border border-line bg-white px-4 text-[16px] text-ink focus:border-brand focus:outline-none" />
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-xl px-4 text-[14px] font-semibold text-ink-soft hover:bg-paper">{t('Annuler')}</button>
+          <button type="submit" disabled={busy} className="fd-btn-primary min-h-11 px-5 text-[14px]">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />} {t('Créer la copie')}
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body,
   );
 };
 

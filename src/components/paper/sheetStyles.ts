@@ -10,6 +10,7 @@
  */
 import { PAPER_GLYPHS_FACE, PAPER_SERIF } from '@/lib/paperFont';
 import type { PageGeometry } from './paginate';
+import { PAGE_BORDER_CSS } from './sheetLayouts';
 
 export interface Density {
   label: string;
@@ -66,6 +67,25 @@ export const SHEET_CONTENT_CSS = `
   .fp-info p { margin: 0; }
   .fp-info b { font-weight: 600; color: #6b6862; }
   .fp-info-right { text-align: right; }
+  /* En-tête « Tableau » (03/12/2026) : le cadre administratif des devoirs. */
+  .fp-tab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1fr); border: 0.8pt solid #1a1a1a;
+    font-family: 'DM Sans', system-ui, sans-serif; font-size: ${f(0.818)}; line-height: 1.5; }
+  .fp-tab > div { padding: ${s(4)} 6pt; min-width: 0; }
+  .fp-tab > div + div { border-left: 0.6pt solid #1a1a1a; }
+  .fp-tab p { margin: 0; display: flex; gap: 3pt; align-items: baseline; }
+  .fp-tab b { font-weight: 600; white-space: nowrap; }
+  .fp-tab-dots { flex: 1; min-width: 20pt; border-bottom: 0.8pt dotted #9a958c; transform: translateY(-2pt); }
+  .fp-tab-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .fp-tab-mid strong { font-size: ${f(1.045)}; font-weight: 700; line-height: 1.25; }
+  .fp-tab-mid small { display: block; margin-top: 1pt; color: #6b6862; }
+  .fp-title-tableau { margin-top: ${s(10)}; }
+  /* En-tête « Sobre » : sans logo, une ligne fine sous le titre. */
+  .fp-sobre { display: flex; justify-content: space-between; gap: 16pt; font-size: ${f(0.864)}; line-height: 1.4; color: #33302b; }
+  .fp-sobre p { margin: 0; }
+  .fp-title-sobre { margin-top: ${s(10)}; }
+  .fp-title-sobre::after { content: ''; display: block; width: 26mm; margin: ${s(5)} auto 0; border-bottom: 0.7pt solid #1a1a1a; }
+  .fp-sobre-kind { text-align: center; font-size: ${f(0.909)}; font-style: italic; margin: ${s(2)} 0 ${s(2)}; color: #33302b; }
+
   .fp-instructions { margin: 0 0 ${s(10)}; padding: ${s(5)} 9pt; border: 0.6pt solid #cfcdc8; border-radius: 3pt;
     font-size: ${f(0.909)}; font-style: italic; }
   .fp-instructions b { font-style: normal; }
@@ -163,6 +183,7 @@ export const SHEET_CONTENT_CSS = `
   .fp-rich .math-error { color: #b42318; font-family: monospace; font-size: .9em; }
   .fp-rich table { border-collapse: collapse; margin: ${s(4)} auto; }
   .fp-rich td, .fp-rich th { border: 0.6pt solid #9a958c; padding: ${s(2)} 6pt; }
+  ${PAGE_BORDER_CSS}
 `;
 
 /** Les pages : feuilles A4 posées sur le bureau à l'écran, une feuille = une page à l'impression. */
@@ -178,6 +199,8 @@ export const SHEET_PAGES_CSS = `
     font-family: 'DM Sans', sans-serif; font-size: 8pt; color: #9a958c; white-space: nowrap; }
   .fp-page-foot span:first-child { overflow: hidden; text-overflow: ellipsis; }
   .fp-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+  .fp-page > .fp-content { position: relative; z-index: 1; }
+
   @page { size: A4; margin: 0; }
   @media print {
     .fp-pages { display: block; zoom: 1 !important; }

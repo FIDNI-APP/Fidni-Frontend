@@ -8,6 +8,7 @@ import React, { useMemo } from 'react';
 import { renderContentHtml } from '@/components/editor/TipTapRenderer';
 import { ROMAN } from '@/lib/paperFont';
 import type { SheetBlock } from './PagedSheet';
+import type { EnteteModele } from './sheetLayouts';
 import { ImpressionVisu } from '@/components/lesson/visualisations/outils';
 import { notionDuTexte } from '@/components/lesson/visualisations/useVisualisations';
 import { encadrerReponse } from '@/lib/solutionsLisibles';
@@ -308,47 +309,77 @@ export interface SheetHeader {
   schoolYear: string;
   instructions: string;
   studentLine: boolean;
+  /** Modèle d'en-tête (03/12/2026, components/paper/sheetLayouts) : Fidni par défaut. */
+  modele?: EnteteModele;
 }
 
-/** En-tête de la feuille : bandeau Fidni, établissement et classe, titre, cases « Nom et prénom ». */
+/** Champ de l'en-tête « Tableau » : la valeur, ou des pointillés à remplir à la main. */
+const Cell: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
+  <p><b>{label} :</b> {value || <i className="fp-tab-dots" />}</p>
+);
+
+/** En-tête de la feuille (modèle Fidni, Tableau ou Sobre), titre, consignes, cases « Nom et prénom ». */
 export const sheetHeaderBlocks = (h: SheetHeader): SheetBlock[] => {
   const custom = h;
   const { subjects, levels } = h;
   const paperTitle = h.title;
   const facts = h.facts.filter(Boolean) as string[];
   const data = { kindLabel: h.kindLabel, description: h.description };
+  const modele: EnteteModele = h.modele ?? 'fidni';
+  const subtitle = [subjects.length === 1 ? subjects[0] : null, levels.length === 1 && !custom.className ? levels[0] : null].filter(Boolean).join(' · ');
+  const hasInfo = !!(custom.school || custom.teacher || custom.schoolYear || custom.className);
   const blocks: SheetBlock[] = [];
-  blocks.push({ key: 'top', node: (
-    <header className="fp-top">
-      <div className="fp-brand">
-        <img src="/android-chrome-192x192.png" alt="" />
-        <div><strong>Fidni</strong><small>fidni.fr</small></div>
-      </div>
-      <div className="fp-top-right">
-        <strong>{data.kindLabel}</strong>
-        {(subjects.length === 1 || (levels.length === 1 && !custom.className)) && (
-          <small>{[subjects.length === 1 ? subjects[0] : null, levels.length === 1 && !custom.className ? levels[0] : null].filter(Boolean).join(' · ')}</small>
-        )}
-      </div>
-    </header>
-  ) });
-  if (custom.school || custom.teacher || custom.schoolYear || custom.className) {
-    blocks.push({ key: 'info', node: (
-      <div className="fp-info">
-        <div>
-          {custom.school && <p><b>Établissement :</b> {custom.school}</p>}
-          {custom.teacher && <p><b>Professeur :</b> {custom.teacher}</p>}
-        </div>
-        <div className="fp-info-right">
-          {custom.schoolYear && <p><b>Année scolaire :</b> {custom.schoolYear}</p>}
-          {custom.className && <p><b>Classe :</b> {custom.className}</p>}
-        </div>
+  if (modele === 'tableau') {
+    // Cadre administratif des devoirs : établissement et professeur | le devoir | classe et année.
+    blocks.push({ key: 'top', node: (
+      <div className="fp-tab">
+        <div><Cell label="Établissement" value={custom.school} /><Cell label="Professeur" value={custom.teacher} /></div>
+        <div className="fp-tab-mid"><strong>{data.kindLabel}</strong>{subtitle && <small>{subtitle}</small>}</div>
+        <div><Cell label="Classe" value={custom.className} /><Cell label="Année scolaire" value={custom.schoolYear} /></div>
       </div>
     ) });
+  } else if (modele === 'sobre') {
+    if (hasInfo) {
+      blocks.push({ key: 'top', node: (
+        <div className="fp-sobre">
+          <div>{custom.school && <p>{custom.school}</p>}{custom.teacher && <p>{custom.teacher}</p>}</div>
+          <div className="fp-info-right">{custom.className && <p>{custom.className}</p>}{custom.schoolYear && <p>{custom.schoolYear}</p>}</div>
+        </div>
+      ) });
+    }
+  } else {
+    blocks.push({ key: 'top', node: (
+      <header className="fp-top">
+        <div className="fp-brand">
+          <img src="/android-chrome-192x192.png" alt="" />
+          <div><strong>Fidni</strong><small>fidni.fr</small></div>
+        </div>
+        <div className="fp-top-right">
+          <strong>{data.kindLabel}</strong>
+          {subtitle && <small>{subtitle}</small>}
+        </div>
+      </header>
+    ) });
+    if (hasInfo) {
+      blocks.push({ key: 'info', node: (
+        <div className="fp-info">
+          <div>
+            {custom.school && <p><b>Établissement :</b> {custom.school}</p>}
+            {custom.teacher && <p><b>Professeur :</b> {custom.teacher}</p>}
+          </div>
+          <div className="fp-info-right">
+            {custom.schoolYear && <p><b>Année scolaire :</b> {custom.schoolYear}</p>}
+            {custom.className && <p><b>Classe :</b> {custom.className}</p>}
+          </div>
+        </div>
+      ) });
+    }
   }
+  const kindLine = [data.kindLabel, subtitle].filter(Boolean).join(' · ');
   blocks.push({ key: 'title', keepWithNext: true, node: (
     <>
-      <h1 className="fp-title">{paperTitle}</h1>
+      <h1 className={modele === 'fidni' ? 'fp-title' : `fp-title fp-title-${modele}`}>{paperTitle}</h1>
+      {modele === 'sobre' && kindLine && <p className="fp-sobre-kind">{kindLine}</p>}
       {data.description && <p className="fp-desc">{data.description}</p>}
       <p className="fp-facts">{facts.join('  ·  ')}</p>
     </>

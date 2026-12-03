@@ -17,6 +17,8 @@ import { trackAction } from '@/lib/usage';
 import { printPage } from '@/lib/native';
 import { SEO } from '@/components/layout/SEO';
 import PagedSheet, { type SheetBlock, type SheetLayout } from '@/components/paper/PagedSheet';
+import { LayoutPicker, isBord, isEntete, type BordModele, type EnteteModele } from '@/components/paper/sheetLayouts';
+import { loadPaperPrefs, savePaperPrefs } from '@/components/paper/paperPrefs';
 import {
   Rich, answerKeyBlocks, sheetHeaderBlocks, exerciseBlocks, formatDuration, formatPoints, hasSolutions, itemPoints, lessonBlocks, toItem, uniq,
   type PaperData, type PaperItem, type SolutionsMode,
@@ -34,27 +36,23 @@ interface PaperCustom {
   showDifficulty: boolean;
   /** « Tenir sur une page » (12/10/2026, demandé par les profs pour les devoirs) : la feuille se resserre. */
   onePage: boolean;
+  /** Mise en page (03/12/2026) : modèle d'en-tête et bordure des pages. */
+  entete: EnteteModele;
+  bord: BordModele;
 }
 
 // Réglages repris d'une feuille à l'autre (propres à ce navigateur) : établissement, enseignant, options.
-const PREFS_KEY = 'fidni:paper-prefs';
-const REMEMBERED: (keyof PaperCustom)[] = ['school', 'teacher', 'studentLine', 'showDifficulty', 'onePage'];
+const REMEMBERED: (keyof PaperCustom)[] = ['school', 'teacher', 'studentLine', 'showDifficulty', 'onePage', 'entete', 'bord'];
 
 const loadPrefs = (userKey: string): Partial<PaperCustom> => {
-  try {
-    const all = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
-    return all && typeof all === 'object' && all[userKey] && typeof all[userKey] === 'object' ? all[userKey] : {};
-  } catch {
-    return {};
-  }
+  const p = loadPaperPrefs<PaperCustom>(userKey);
+  if (p.entete !== undefined && !isEntete(p.entete)) delete p.entete;
+  if (p.bord !== undefined && !isBord(p.bord)) delete p.bord;
+  return p;
 };
 
 const savePrefs = (userKey: string, prefs: Partial<PaperCustom>) => {
-  try {
-    const all = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
-    all[userKey] = Object.fromEntries(Object.entries(prefs).filter(([k]) => REMEMBERED.includes(k as keyof PaperCustom)));
-    localStorage.setItem(PREFS_KEY, JSON.stringify(all));
-  } catch { /* stockage indisponible : les réglages valent pour cette page seulement */ }
+  savePaperPrefs(userKey, prefs as Record<string, unknown>, REMEMBERED as string[]);
 };
 
 /** Année scolaire en cours : elle commence en septembre. */
@@ -185,6 +183,8 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
       studentLine: !data.reading,
       showDifficulty: !data.reading,
       onePage: !data.reading,
+      entete: 'fidni',
+      bord: 'aucun',
     };
   }, [data, user]);
   const custom: PaperCustom | null = defaults ? { ...defaults, ...overrides } : null;
@@ -368,7 +368,7 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
   // La feuille en blocs (jamais coupés d'une page à l'autre) : en-tête, titre, puis chaque exercice ou leçon.
   const blocks: SheetBlock[] = [];
   blocks.push(...sheetHeaderBlocks({
-    ...custom, kindLabel: data.kindLabel, subjects, levels, title: paperTitle, description: data.description, facts,
+    ...custom, kindLabel: data.kindLabel, subjects, levels, title: paperTitle, description: data.description, facts, modele: custom.entete,
   }));
   blocks.push(...bodyBlocks);
   // Ce qui change la mise en page (re-mesure) : tout ce qui est affiché sur la feuille.
@@ -392,7 +392,7 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
           <div className="fp-toolbar-actions">
             <button className={`fp-back ${showCustomize ? 'is-on' : ''}`} onClick={() => (guest ? openSignup('signup') : setShowCustomize((v) => !v))} data-tour="pdf-personnaliser"
               aria-expanded={showCustomize}>
-              <SlidersHorizontal className="w-4 h-4" /> Personnaliser
+              <SlidersHorizontal className="w-4 h-4" /> Mise en page et en-tête
             </button>
             {data.isNotebook && items.some((i) => i.chapterNotes?.trim()) && (
               <label className="fp-check fp-back" style={{ cursor: 'pointer' }}>
@@ -429,6 +429,10 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
 
       {showCustomize && (
         <section className="fp-panel" aria-label="Personnaliser la feuille">
+          <div className="fp-panel-layout">
+            <LayoutPicker entete={custom.entete} bord={custom.bord}
+              onEntete={(e) => setCustom({ entete: e === 'aucun' ? 'fidni' : e })} onBord={(b) => setCustom({ bord: b })} />
+          </div>
           <div className="fp-panel-grid">
             <label className="fp-field fp-wide">
               <span>Titre</span>
@@ -473,13 +477,13 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
               <RotateCcw className="w-3.5 h-3.5" /> Réinitialiser
             </button>
           </div>
-          <p className="fp-panel-note">Établissement, enseignant et options sont retenus pour tes prochaines feuilles.</p>
+          <p className="fp-panel-note">Mise en page, établissement, enseignant et options sont retenus pour tes prochaines feuilles.</p>
         </section>
       )}
 
       {/* La feuille, en vraies pages : l'impression reprend ces pages telles quelles. */}
       <div className={guest ? 'fp-teaser' : undefined}>
-        <PagedSheet blocks={blocks} version={blocksVersion} density={fitOnePage ? 'fit' : 0}
+        <PagedSheet blocks={blocks} version={blocksVersion} density={fitOnePage ? 'fit' : 0} bord={custom.bord}
           footer={paperTitle ? `Fidni · ${paperTitle}` : 'Fidni'} onLayout={setLayout} />
       </div>
       {guest && (
@@ -531,6 +535,7 @@ const styles = () => `
 
   .fp-panel { box-sizing: border-box; width: 210mm; max-width: 100%; margin: -12px auto 20px; padding: 16px 18px;
     background: #fff; border: 1px solid #e7e3dc; border-radius: 14px; font-family: var(--fd-sans); }
+  .fp-panel-layout { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #e7e3dc; }
   .fp-panel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
   @media (max-width: 640px) { .fp-panel-grid { grid-template-columns: 1fr; } }
   .fp-field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: #33302b; }

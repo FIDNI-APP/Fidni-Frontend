@@ -11,6 +11,7 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MM, contentHeight, paginate, type MeasuredBlock } from './paginate';
 import { DENSITIES, SHEET_CONTENT_CSS, SHEET_PAGES_CSS, densityVars, type Density } from './sheetStyles';
+import { PageBorder, footBottomMm, type BordModele } from './sheetLayouts';
 
 export interface SheetBlock {
   key: string;
@@ -41,9 +42,11 @@ interface Props {
   className?: string;
   /** Seulement mesurer (palier et nombre de pages), sans dessiner les pages : l'écriture sur la feuille. */
   measureOnly?: boolean;
+  /** Bordure des pages (03/12/2026). */
+  bord?: BordModele;
 }
 
-export const PagedSheet: React.FC<Props> = ({ blocks, version, density, footer, landscape, onLayout, className = '', measureOnly = false }) => {
+export const PagedSheet: React.FC<Props> = ({ blocks, version, density, footer, landscape, onLayout, className = '', measureOnly = false, bord }) => {
   const measureRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ level: number; pageOf: number[]; pages: number; subjectPages: number } | null>(null);
   const [tick, setTick] = useState(0);
@@ -185,10 +188,11 @@ export const PagedSheet: React.FC<Props> = ({ blocks, version, density, footer, 
         {(state ? pages : [blocks]).map((pageBlocks, p) => (
           <div key={p} className="fp-page" style={{ width: `${W}mm`, height: `${H}mm`, padding: `${d.margins.top}mm ${d.margins.right}mm ${d.margins.bottom}mm ${d.margins.left}mm` }}
             aria-label={`Page ${p + 1}`}>
+            <PageBorder bord={bord} leftMm={d.margins.left} />
             <div className="fp-content" style={densityVars(d)}>
               {(pageBlocks || []).map((b) => <div key={b.key} className="fp-blk">{b.node}</div>)}
             </div>
-            <div className="fp-page-foot" style={{ left: `${d.margins.left}mm`, right: `${d.margins.right}mm`, bottom: `${Math.max(4, d.margins.bottom / 2 - 2)}mm` }}>
+            <div className="fp-page-foot" style={{ left: `${d.margins.left}mm`, right: `${d.margins.right}mm`, bottom: `${footBottomMm(d.margins.bottom, bord)}mm` }}>
               <span>{footer ?? ''}</span>
               <span>{p + 1} / {state ? Math.max(1, pages.length) : 1}</span>
             </div>

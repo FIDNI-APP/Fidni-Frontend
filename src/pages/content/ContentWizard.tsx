@@ -9,13 +9,17 @@
  *   3. Vérifier et publier : récapitulatif, points à revoir (formules, solutions manquantes), aperçu complet.
  *
  * Un contenu nouveau est gardé en brouillon dans ce navigateur au fil de l'écriture (repris au retour).
- * Sert aussi à modifier un contenu (ouvert directement sur « Écrire »).
+ * Sert aussi à modifier un contenu (ouvert directement sur « Écrire »), et à partir d'une COPIE d'un contenu
+ * (03/12/2026, « Faire une copie » sur sa page : état `copie`) : un nouveau contenu, l'original ne change pas.
+ *
+ * Pendant l'écriture : le panneau MiniMath à droite (administrateurs) et la mise en page de la feuille (en-tête,
+ * bordure), la même que celle de la feuille PDF.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, Eye, FileJson, FileText, GraduationCap, Heading, LayoutList, Loader2, Plus,
-  Search, Text, X,
+  LayoutTemplate, Search, Text, X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api/apiClient';
@@ -39,6 +43,10 @@ import { documentToPrefill, type ContentPrefill } from '@/pages/documents/publis
 import { loadSerie, nextInSerie, stopSerie } from '@/pages/documents/serie';
 import type { ClassLevelModel, SubjectModel } from '@/types';
 import { canCreateContent } from '@/lib/features';
+import { MiniMathDock, useMiniMathDockOpen } from '@/components/editor/minimath/MiniMathDock';
+import { LayoutPicker } from '@/components/paper/sheetLayouts';
+import { useSheetLayoutPrefs } from '@/components/paper/paperPrefs';
+import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { t } from '@/i18n';
 
 type Difficulty = 'easy' | 'medium' | 'hard';
@@ -114,10 +122,12 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
   const navigate = useNavigate();
   const { user, isLoading: authLoading } = useAuth();
 
-  const [step, setStep] = useState(editing ? 1 : 0);
+  const openOnCopy = !!(useLocation().state as { copie?: unknown } | null)?.copie;
+  const [step, setStep] = useState(editing || openOnCopy ? 1 : 0);
   // « Publier sur FIDNI » depuis Mes documents : le document arrive découpé (questions, parties).
-  const navState = useLocation().state as { prefill?: ContentPrefill; serie?: { index: number } } | null;
+  const navState = useLocation().state as { prefill?: ContentPrefill; serie?: { index: number }; copie?: { id: string | number; title: string } } | null;
   const prefill = navState?.prefill;
+  const [copie] = useState(() => (!editing && navState?.copie ? navState.copie : null));
   const [importedFrom] = useState(() => (!editing && prefill ? prefill.from : null));
   // Série de TD en cours (exercice publié l'un après l'autre).
   const [serie] = useState(() => {
@@ -134,7 +144,7 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
     };
   });
   const patch = (p: Partial<Draft>) => setD((prev) => ({ ...prev, ...p }));
-  const [loading, setLoading] = useState(editing);
+  const [loading, setLoading] = useState(editing || !!copie);
   const [restored, setRestored] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,6 +167,10 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
   const [theorems, setTheorems] = useState<TheoremOption[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
+  const layoutRef = useRef<HTMLButtonElement>(null);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const sheetLayout = useSheetLayoutPrefs(user ? String(user.id) : 'guest');
+  const dockOpen = useMiniMathDockOpen();
 
   const typeDef = TYPES.find((t) => t.key === d.type)!;
 
@@ -180,12 +194,12 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
 
   // ── Modifier : le contenu existant (ou le brouillon, au même format)
   useEffect(() => {
-    if (!id && !brouillonId) return;
+    if (!id && !brouillonId && !copie) return;
     (async () => {
       try {
         const { data: c } = await api.get(brouillonId
           ? `/pilotage/ia/${brouillonId}/editeur/${ficheCle ? `?fiche=${encodeURIComponent(ficheCle)}` : ''}`
-          : `/contents/${id}/`);
+          : `/contents/${id ?? copie?.id}/`);
         const st = c.json_content || c.structure || {};
         const ty: WizardContentType = c.type === 'exam' ? 'exam' : c.type === 'lesson' ? 'lesson' : 'exercise';
         setD({
@@ -205,19 +219,21 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
           nationalYear: c.national_year ?? null,
           blocks: Array.isArray(st.blocks) && st.blocks.length ? st.blocks : starter(ty).blocks,
           sections: Array.isArray(st.sections) && st.sections.length ? st.sections : starter(ty).sections,
+          // Copie : un nouveau contenu, sous le nom choisi ; pas l'établissement ni « examen national » de l'original.
+          ...(copie ? { title: copie.title.slice(0, 200), school: { id: null, name: '' }, isNationalExam: false, nationalYear: null } : {}),
         });
-        if (c.school) setMoreOpen(true);
+        if (c.school && !copie) setMoreOpen(true);
       } catch {
-        setError(brouillonId ? t('Ce brouillon n’a pas pu être chargé.') : t('Ce contenu n’a pas pu être chargé.'));
+        setError(brouillonId ? t('Ce brouillon n’a pas pu être chargé.') : copie ? t('La copie n’a pas pu être faite. Réessaie depuis la page du contenu.') : t('Ce contenu n’a pas pu être chargé.'));
       } finally {
         setLoading(false);
       }
     })();
-  }, [id, brouillonId, ficheCle]);
+  }, [id, brouillonId, ficheCle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Nouveau contenu : brouillon gardé dans ce navigateur
   useEffect(() => {
-    if (editing || !user || importedFrom) return;
+    if (editing || !user || importedFrom || copie) return;
     try {
       const raw = localStorage.getItem(draftKey(user.id));
       if (raw) {
@@ -359,7 +375,9 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
   const missingClass = (cond: boolean) => (tried && cond ? 'ring-2 ring-[#e3b7b1]' : '');
 
   return (
-    <div className="min-h-screen bg-paper pb-6" ref={topRef}>
+    <div className={`min-h-screen bg-paper pb-6 ${dockOpen && step === 1 ? 'md:pe-[360px]' : ''}`} ref={topRef}>
+      {/* MiniMath (03/12/2026) : panneau à droite pendant l'écriture (administrateurs). */}
+      {step === 1 && <MiniMathDock />}
       <div className="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:pt-6 md:px-8">
         {/* En-tête : retour, titre, étapes */}
         <div className="flex flex-wrap items-center gap-3">
@@ -408,6 +426,11 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
               <button type="button" className="font-semibold text-ink underline-offset-2 hover:underline"
                 onClick={() => { dropDraft(); stopSerie(navigate); }}>{t('Arrêter la série')}</button>
             </span>
+          </div>
+        )}
+        {copie && (
+          <div className="mt-4 rounded-xl border border-brand-line bg-brand-soft px-4 py-2.5 text-[13px] text-ink-soft" role="status">
+            {t('Copie de')} <strong className="text-ink">« {copie.title} »</strong>. {t('Modifie ce que tu veux : l’original ne change pas. Rien n’est publié avant « Publier ».')}
           </div>
         )}
         {importedFrom && !editing && !serie && (
@@ -674,6 +697,16 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
                       </label>
                     </>
                   )}
+                  <button ref={layoutRef} type="button" onClick={() => setLayoutOpen((v) => !v)} aria-expanded={layoutOpen}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${layoutOpen ? 'border-brand bg-brand-soft text-brand-hover' : 'border-line bg-white text-ink-soft hover:border-ink/40 hover:text-ink'}`}>
+                    <LayoutTemplate className="h-4 w-4" /> {t('Mise en page')}
+                  </button>
+                  <FloatingPanel anchorRef={layoutRef} open={layoutOpen} onClose={() => setLayoutOpen(false)} placement="bottom-start"
+                    className="w-max max-w-[calc(100vw-24px)] rounded-2xl border border-line bg-white p-4 shadow-[0_16px_40px_rgba(20,18,16,.14)]">
+                    <LayoutPicker entete={sheetLayout.entete} bord={sheetLayout.bord}
+                      onEntete={(e) => sheetLayout.setLayout({ entete: e === 'aucun' ? 'fidni' : e })} onBord={(b) => sheetLayout.setLayout({ bord: b })} />
+                    <p className="mt-3 max-w-[340px] text-[12px] text-ink-faint">{t('Le même choix sert à la feuille PDF. Établissement et classe : dans l’aperçu PDF.')}</p>
+                  </FloatingPanel>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-soft" title={t('Texte, interlignes et marges se resserrent comme à l’impression (jamais sous 9 pt)')}>
                     <input type="checkbox" className="accent-[#1a7a4a]" checked={sheetOnePage} onChange={(e) => setSheetOnePage(e.target.checked)} />
                     {t('Tenir sur 1 page')}
@@ -702,7 +735,8 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
                 blocks={d.blocks} onBlocks={(blocks) => patch({ blocks })}
                 sections={d.sections} onSections={(sections) => patch({ sections })}
                 onePage={sheetOnePage} showSolutions={sheetSolutions} onShowSolutions={() => setSheetSolutions(true)}
-                onLayout={setSheetInfo} />
+                onLayout={setSheetInfo}
+                entete={sheetLayout.entete} bord={sheetLayout.bord} school={sheetLayout.school} teacher={sheetLayout.teacher} />
             </SharedToolbarProvider>
           </div>
         )}

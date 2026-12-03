@@ -25,8 +25,10 @@ import { htmlToLatex } from './latex';
 import { useLivePagination } from '@/components/paper/livePagination';
 import { DENSITIES, SHEET_CONTENT_CSS, densityVars } from '@/components/paper/sheetStyles';
 import { sheetHeaderBlocks } from '@/components/paper/paperBlocks';
+import { CADRE_MM, LayoutPicker, PageBorder, isBord, isEntete, type BordModele, type EnteteModele } from '@/components/paper/sheetLayouts';
 import { printPage, saveFile } from '@/lib/native';
 import { useMiniMathHost } from '../minimath/useMiniMathHost';
+import { MiniMathDock } from '../minimath/MiniMathDock';
 import './word.css';
 
 export interface WordEditorProps {
@@ -57,6 +59,9 @@ export interface Entete {
   duree?: string;
   consignes?: string;
   nom_prenom?: boolean;
+  /** Mise en page (03/12/2026) : modèle d'en-tête et bordure des pages. */
+  modele?: EnteteModele;
+  bord?: BordModele;
 }
 
 const ENTETE_FIELDS: { key: keyof Entete; label: string; placeholder: string; wide?: boolean }[] = [
@@ -72,13 +77,18 @@ const ENTETE_FIELDS: { key: keyof Entete; label: string; placeholder: string; wi
 /** Mise en page › En-tête : les champs imprimés en tête de la première page. */
 const EnteteDialog: React.FC<{ value: Entete; onSubmit: (e: Entete) => void; onClose: () => void }> = ({ value, onSubmit, onClose }) => {
   const [v, setV] = useState<Entete>(value);
+  const [shown, setShown] = useState<EnteteModele | 'aucun'>(value.actif ? (isEntete(value.modele) ? value.modele : 'fidni') : 'aucun');
   return (
     <div className="wd-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form className="wd-dialog fd-clair fd-fixe" style={{ width: 'min(560px, 100%)' }} role="dialog" aria-label="En-tête FIDNI"
-        onSubmit={(e) => { e.preventDefault(); onSubmit({ ...v, actif: true }); }}>
-        <h2 className="text-[15px] font-semibold text-ink">En-tête FIDNI</h2>
-        <p className="mt-1 text-[12.5px] text-ink-faint">Imprimé en haut de la première page, comme sur les feuilles d’exercices FIDNI.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <form className="wd-dialog fd-clair fd-fixe max-h-[92vh] overflow-y-auto" style={{ width: 'min(600px, 100%)' }} role="dialog" aria-label="En-tête et cadre"
+        onSubmit={(e) => { e.preventDefault(); onSubmit({ ...v, actif: shown !== 'aucun', ...(shown !== 'aucun' ? { modele: shown } : {}) }); }}>
+        <h2 className="text-[15px] font-semibold text-ink">En-tête et cadre de la page</h2>
+        <p className="mt-1 text-[12.5px] text-ink-faint">L’en-tête est imprimé en haut de la première page, le cadre sur toutes les pages.</p>
+        <div className="mt-3">
+          <LayoutPicker allowNone entete={shown} bord={isBord(v.bord) ? v.bord : 'aucun'}
+            onEntete={setShown} onBord={(b) => setV({ ...v, bord: b })} />
+        </div>
+        <div className={`mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 ${shown === 'aucun' ? 'opacity-50' : ''}`}>
           {ENTETE_FIELDS.map((f) => (
             <label key={f.key} className={`flex flex-col gap-1 text-[12.5px] font-semibold text-ink-soft ${f.wide ? 'sm:col-span-2' : ''}`}>
               {f.label}
@@ -106,6 +116,11 @@ const MARGINS: Record<Marges, { x: number; y: number }> = {
   large: { x: 3.5, y: 2.5 },
 };
 const MM = 96 / 25.4; // px par mm (CSS)
+/** Pied de page (cm du bas) : au-dessus du cadre quand il y en a un. */
+const footCm = (marginYcm: number, bord: BordModele) => {
+  const base = Math.max(0.4, marginYcm / 2 - 0.2);
+  return bord === 'cadre' || bord === 'double' ? Math.max(base, (CADRE_MM + 1.6) / 10) : base;
+};
 
 /** HTML de l'éditeur → HTML enregistré : formules en texte `$…$`, équations vides retirées. */
 export const toStoredHtml = (html: string) =>
@@ -366,7 +381,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   });
   editorRef.current = editor;
   // MiniMath (29/11/2026) : la grande fenêtre d'équation, pour les administrateurs.
-  const miniMath = useMiniMathHost(editor);
+  const miniMath = useMiniMathHost(editor, { primary: true });
 
   // Relit l'état à chaque transaction (boutons actifs, onglet Tableau, compteur de mots).
   const state = useEditorState({
@@ -473,9 +488,20 @@ export const WordEditor: React.FC<WordEditorProps> = ({
         page.appendChild(zone);
         root.appendChild(page);
       }
+      if (g.bord === 'cadre' || g.bord === 'double') {
+        const frame = document.createElement('div');
+        frame.className = `fp-bord fp-bord-${g.bord}`;
+        frame.style.inset = `${CADRE_MM}mm`;
+        page.insertBefore(frame, page.firstChild);
+      } else if (g.bord === 'marge') {
+        const line = document.createElement('div');
+        line.className = 'fp-bord-marge';
+        line.style.left = `${Math.max(5, g.m.x * 10 - 4)}mm`;
+        page.insertBefore(line, page.firstChild);
+      }
       const foot = document.createElement('div');
       foot.className = 'fp-page-foot';
-      foot.style.cssText = `left:${g.m.x}cm;right:${g.m.x}cm;bottom:${Math.max(0.4, g.m.y / 2 - 0.2)}cm;`;
+      foot.style.cssText = `left:${g.m.x}cm;right:${g.m.x}cm;bottom:${footCm(g.m.y, g.bord)}cm;`;
       const left = document.createElement('span');
       left.textContent = g.title ? `Fidni · ${g.title}` : '';
       const right = document.createElement('span');
@@ -597,8 +623,9 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   });
   const pages = narrow ? 1 : pageCount;
   zoomRef.current = zoom;
-  const geometryRef = useRef({ pages, stride, zone, w: pageWmm, h: pageHmm, m, landscape, title: documentTitle });
-  geometryRef.current = { pages, stride, zone, w: pageWmm, h: pageHmm, m, landscape, title: documentTitle };
+  const bord: BordModele = isBord(entete.bord) ? entete.bord : 'aucun';
+  const geometryRef = useRef({ pages, stride, zone, w: pageWmm, h: pageHmm, m, landscape, title: documentTitle, bord: 'aucun' as BordModele });
+  geometryRef.current = { pages, stride, zone, w: pageWmm, h: pageHmm, m, landscape, title: documentTitle, bord };
 
   // Page du curseur (barre d'état).
   useEffect(() => {
@@ -623,6 +650,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
     facts: [entete.duree ? `Durée : ${entete.duree}` : null, today],
     school: entete.etablissement || '', teacher: entete.professeur || '', className: entete.classe || '', schoolYear: entete.annee || '',
     instructions: entete.consignes || '', studentLine: entete.nom_prenom !== false,
+    modele: isEntete(entete.modele) ? entete.modele : 'fidni',
   }) : [];
 
   if (!editor || !ctx) return null;
@@ -632,7 +660,8 @@ export const WordEditor: React.FC<WordEditorProps> = ({
       {titleBar && <div className="wd-titlebar">{titleBar}</div>}
       <Ribbon ctx={ctx} run={run} tab={tab} setTab={setTab} inTable={!!state?.inTable} />
 
-      <div ref={canvasRef} className="wd-canvas" onMouseDown={(e) => {
+      <div className="flex min-h-0 flex-1">
+      <div ref={canvasRef} className="wd-canvas min-w-0" onMouseDown={(e) => {
         // Clic dans le gris autour de la feuille : le curseur va à la fin du document.
         if (e.target === e.currentTarget) { e.preventDefault(); editor.chain().focus('end').run(); }
       }}>
@@ -647,7 +676,8 @@ export const WordEditor: React.FC<WordEditorProps> = ({
             }}>
             {!narrow && Array.from({ length: pages }, (_, i) => (
               <div key={i} className="wd-page" style={{ top: i * stride, height: `${pageHmm}mm` }}>
-                <div className="fp-page-foot" style={{ left: `${m.x}cm`, right: `${m.x}cm`, bottom: `${Math.max(0.4, m.y / 2 - 0.2)}cm` }}>
+                <PageBorder bord={bord} leftMm={m.x * 10} />
+                <div className="fp-page-foot" style={{ left: `${m.x}cm`, right: `${m.x}cm`, bottom: `${footCm(m.y, bord)}cm` }}>
                   <span>{documentTitle ? `Fidni · ${documentTitle}` : ''}</span><span>{i + 1} / {pages}</span>
                 </div>
               </div>
@@ -665,6 +695,9 @@ export const WordEditor: React.FC<WordEditorProps> = ({
             </div>
           </div>
         </div>
+      </div>
+      {/* MiniMath (03/12/2026) : panneau à droite de la feuille, ouvert ou en onglet au bord. */}
+      <MiniMathDock placement="inline" />
       </div>
 
       <div className="wd-status" aria-live="polite">

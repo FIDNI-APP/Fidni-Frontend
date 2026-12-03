@@ -10,7 +10,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BookMarked, Bookmark, ChevronLeft, Flag, History, ListPlus, Loader2, MoreHorizontal, Pencil, Printer,
+  BookMarked, Bookmark, ChevronLeft, Copy, Flag, History, ListPlus, Loader2, MoreHorizontal, Pencil, Printer,
   School, Share2, Trash2, UserRound, Users,
 } from 'lucide-react';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
@@ -43,6 +43,8 @@ interface ContentHeaderProps {
   isAuthor: boolean;
   onDelete?: () => Promise<void>;
   onPrint?: () => void;
+  /** « Faire une copie » (03/12/2026, profs et équipe) : une version à soi, à modifier. */
+  onCopy?: () => void;
   /** Ouvre « Signaler une erreur ». */
   onReport?: () => void;
   activeTab: ContentTab;
@@ -94,7 +96,7 @@ const MenuItem: React.FC<{ icon: React.ElementType; onClick: () => void; childre
 );
 
 export const ContentHeader: React.FC<ContentHeaderProps> = ({
-  content, contentType, isSaved, isSaving, onToggleSave, isAuthor, onDelete, onPrint, onReport,
+  content, contentType, isSaved, isSaving, onToggleSave, isAuthor, onDelete, onPrint, onCopy, onReport,
   activeTab, onTabChange, basePath, solutionCount = 0, commentCount = 0, onCollect, sessionCount = 0, onTogether,
   onOpenHistory, hideTabs = false,
 }) => {
@@ -211,6 +213,11 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
               <Printer className="h-4 w-4" /> <span className="hidden sm:inline">{isLesson ? t('Imprimer') : 'PDF'}</span>
             </button>
           )}
+          {onCopy && (
+            <button type="button" onClick={onCopy} data-tour="detail-copie" aria-label={t('Faire une copie à modifier')} title={t('Faire une copie à modifier')} className={headBtn}>
+              <Copy className="h-4 w-4" /> <span className="hidden sm:inline">{t('Faire une copie')}</span>
+            </button>
+          )}
           <div ref={moreRef}>
             <button type="button" onClick={() => setMenuOpen((o) => !o)} data-tour="detail-plus" aria-label={t("Plus d'options")}
               aria-haspopup="menu" aria-expanded={menuOpen} className={`${headBtn} w-10 px-0`}>
@@ -239,6 +246,7 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
                   {exam ? t('Mes passages ({n})', { n: sessionCount }) : t('Mes temps enregistrés ({n})', { n: sessionCount })}
                 </MenuItem>
               )}
+              {onCopy && <MenuItem icon={Copy} onClick={pick(onCopy)}>{t('Faire une copie à modifier')}</MenuItem>}
               {onReport && <MenuItem icon={Flag} onClick={pick(onReport)}>{t('Signaler une erreur')}</MenuItem>}
               {isAuthor && (
                 <>
