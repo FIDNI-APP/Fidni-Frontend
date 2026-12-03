@@ -21,6 +21,7 @@ import { DENSITIES, SHEET_CONTENT_CSS, densityVars } from './sheetStyles';
 import { MM } from './paginate';
 import { useLivePagination } from './livePagination';
 import { exerciseBlocks, lessonBlocks, sheetHeaderBlocks, type PaperItem } from './paperBlocks';
+import { PageBorder, footBottomMm, type BordModele, type EnteteModele } from './sheetLayouts';
 
 const newId = () => Math.random().toString(36).slice(2, 9);
 const letter = (i: number) => String.fromCharCode(97 + (i % 26));
@@ -46,6 +47,11 @@ export interface SheetEditorProps {
   /** La feuille montre la solution de cette question (bouton « Solution » de la marge). */
   onShowSolutions: () => void;
   onLayout?: (l: { pages: number; printPages: number; density: number }) => void;
+  /** Mise en page choisie (03/12/2026) : celle de la feuille PDF, retenue pour ce compte. */
+  entete?: EnteteModele;
+  bord?: BordModele;
+  school?: string;
+  teacher?: string;
 }
 
 // ─────────────────────────────── Champ écrit sur la feuille
@@ -139,10 +145,11 @@ export const SheetEditor: React.FC<SheetEditorProps> = (p) => {
       p.durationLabel ? `Durée : ${p.durationLabel}` : null, p.difficultyLabel || null, today];
   const header = sheetHeaderBlocks({
     kindLabel: p.kindLabel, subjects: p.subjects, levels: p.levels, title: p.title || 'Sans titre', facts,
-    school: '', teacher: '', className: p.levels.length === 1 ? p.levels[0] : '', schoolYear: '', instructions: '', studentLine: !lesson,
+    school: p.school || '', teacher: p.teacher || '', className: p.levels.length === 1 ? p.levels[0] : '', schoolYear: '', instructions: '', studentLine: !lesson,
+    modele: p.entete,
   });
   const printBlocks = [...header, ...(lesson ? lessonBlocks(item) : exerciseBlocks(item, showSolutions))];
-  const printVersion = JSON.stringify([type, p.title, facts, blocks, sections, showSolutions]);
+  const printVersion = JSON.stringify([type, p.title, facts, blocks, sections, showSolutions, p.entete, p.school, p.teacher]);
   const [layout, setLayout] = useState<SheetLayout | null>(null);
   const d = DENSITIES[p.onePage ? (layout?.densityIndex ?? 0) : 0];
 
@@ -360,7 +367,8 @@ export const SheetEditor: React.FC<SheetEditorProps> = (p) => {
       <div className="se-pages" style={{ width: pageW, minHeight: totalH }}>
         {Array.from({ length: pages }, (_, i) => (
           <div key={i} className="se-page" style={{ top: i * stride, height: pageH }} aria-hidden>
-            <div className="fp-page-foot" style={{ left: `${d.margins.left}mm`, right: `${d.margins.right}mm`, bottom: `${Math.max(4, d.margins.bottom / 2 - 2)}mm` }}>
+            <PageBorder bord={p.bord} leftMm={d.margins.left} />
+            <div className="fp-page-foot" style={{ left: `${d.margins.left}mm`, right: `${d.margins.right}mm`, bottom: `${footBottomMm(d.margins.bottom, p.bord)}mm` }}>
               <span>Fidni · {p.title || 'Sans titre'}</span><span>{i + 1} / {pages}</span>
             </div>
           </div>

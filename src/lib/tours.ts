@@ -434,7 +434,7 @@ export const TOURS: Tour[] = [
     match: /\/pdf\/?$/,
     requires: 'pdf-telecharger',
     steps: [
-      { target: 'pdf-personnaliser', title: 'Personnaliser', body: 'Titre, établissement, date, durée… pour une feuille qui ressemble à un vrai sujet.' },
+      { target: 'pdf-personnaliser', title: 'Mise en page et en-tête', body: 'Choisis l’en-tête et le cadre, puis ton établissement et ta classe.' },
       { target: 'pdf-corrige', title: 'Le corrigé', body: 'Sans corrigé, à la fin, ou sous chaque question.' },
       { target: 'pdf-telecharger', title: 'Télécharger', body: 'Récupère le PDF, prêt à imprimer.' },
     ],

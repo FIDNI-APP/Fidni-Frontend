@@ -194,9 +194,9 @@ const COMMANDS: CommandSpec[] = [
   { id: 'layout.marginsNarrow', label: 'Marges étroites', location: 'Mise en page › Marges', run: (c) => c.ui.setMarges('etroite'), active: (c) => c.ui.marges === 'etroite' },
   { id: 'layout.marginsWide', label: 'Marges larges', location: 'Mise en page › Marges', run: (c) => c.ui.setMarges('large'), active: (c) => c.ui.marges === 'large' },
 
-  { id: 'layout.entete', label: 'En-tête FIDNI (établissement, classe, nom et prénom)', location: 'Mise en page › En-tête',
+  { id: 'layout.entete', label: 'Afficher l’en-tête (établissement, classe, nom et prénom)', location: 'Mise en page › En-tête et cadre',
     run: (c) => c.ui.entete?.toggle(), enabled: (c) => !!c.ui.entete, active: (c) => !!c.ui.entete?.actif },
-  { id: 'layout.enteteEdit', label: 'Modifier l’en-tête', location: 'Mise en page › En-tête',
+  { id: 'layout.enteteEdit', label: 'Choisir l’en-tête et le cadre de la page', location: 'Mise en page › En-tête et cadre',
     run: (c) => c.ui.entete?.edit(), enabled: (c) => !!c.ui.entete },
 
   // ── Affichage

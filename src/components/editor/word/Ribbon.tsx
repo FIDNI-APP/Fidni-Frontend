@@ -10,7 +10,7 @@ import {
   FolderOpen, Highlighter, ImageIcon, IndentDecrease, IndentIncrease, Italic, Link as LinkIcon, List, ListOrdered,
   Merge, Minus, PenLine, Printer, Redo2, RemoveFormatting, Replace, Rows3, Scissors, Search, SeparatorHorizontal,
   Split, Strikethrough, Subscript as SubIcon, Superscript as SupIcon, Table as TableIcon, Trash2, Underline, Undo2,
-  ZoomIn, ZoomOut, MessageSquare, RectangleHorizontal, RectangleVertical, PanelTop, FileCode2, Send,
+  ZoomIn, ZoomOut, MessageSquare, RectangleHorizontal, RectangleVertical, PanelTop, FileCode2, Send, LayoutTemplate,
 } from 'lucide-react';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { CALLOUT_CONFIGS, type CalloutType } from '@/types/callout';
@@ -261,9 +261,10 @@ const LayoutTab: React.FC<{ ctx: Ctx; run: Run }> = ({ ctx, run }) => (
       <Cmd ctx={ctx} run={run} id="insert.pageBreak" big icon={<SeparatorHorizontal className={big} />} />
     </Group>
     {ctx.ui.entete && (
-      <Group label="En-tête">
-        <Cmd ctx={ctx} run={run} id="layout.entete" big label="En-tête FIDNI" icon={<PanelTop className={big} />} />
+      <Group label="En-tête et cadre">
+        <Cmd ctx={ctx} run={run} id="layout.enteteEdit" big label="Modèles" icon={<LayoutTemplate className={big} />} />
         <div className="wd-stack">
+          <Cmd ctx={ctx} run={run} id="layout.entete" showLabel label="Afficher l’en-tête" icon={<PanelTop className={ico} />} />
           <Cmd ctx={ctx} run={run} id="layout.enteteEdit" showLabel label="Modifier…" icon={<PenLine className={ico} />} />
         </div>
       </Group>

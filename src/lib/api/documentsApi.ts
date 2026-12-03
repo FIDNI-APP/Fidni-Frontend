@@ -38,7 +38,8 @@ export const documentsAPI = {
   create: async (data: Partial<Omit<DocumentFull, 'id'>> = {}): Promise<DocumentFull> => (await api.post('/documents/', data)).data,
   update: async (id: number | string, data: Partial<Omit<DocumentFull, 'id'>>): Promise<DocumentFull> =>
     (await api.patch(`/documents/${id}/`, data)).data,
-  duplicate: async (id: number | string): Promise<DocumentFull> => (await api.post(`/documents/${id}/dupliquer/`)).data,
+  /** Copie (03/12/2026 : sous le nom choisi ; sans nom, « … (copie) »). */
+  duplicate: async (id: number | string, title?: string): Promise<DocumentFull> => (await api.post(`/documents/${id}/dupliquer/`, title ? { title } : {})).data,
   remove: async (id: number | string): Promise<void> => { await api.delete(`/documents/${id}/`); },
   /** Un .docx devient un nouveau document (équations Word → LaTeX, images enregistrées). */
   importDocx: async (file: File): Promise<DocumentFull & { avertissements?: string[] }> => {
