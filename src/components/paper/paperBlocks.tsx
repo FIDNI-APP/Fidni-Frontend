@@ -183,7 +183,10 @@ export const exerciseBlocks = (item: PaperItem, inlineSolutions: boolean): Sheet
     q += 1;
     const subs = b.subQuestions || [];
     const lastOfGroup = (i: number) => i === subs.length - 1 && !inlineSolutions;
-    out.push({ key: k(`q${bi}`), keepWithNext: subs.length > 0, node: (
+    // Question sans énoncé, seulement des « a) b) » : « 1. a) … » sur la même ligne, au lieu d'une ligne vide
+    // (04/12/2026 : un contrôle de 2ème Bac SM perdait 11 lignes ainsi et ne tenait plus sur une page).
+    const bare = subs.length > 0 && !stripHtml(b.content?.html) && !/<img/i.test(b.content?.html || '');
+    if (!bare) out.push({ key: k(`q${bi}`), keepWithNext: subs.length > 0, node: (
       <div className={`fp-q ${!subs.length && !inlineSolutions ? 'fp-q-last' : ''}`}>
         <span className="fp-num">{q}.</span>
         <Rich content={b.content} />
@@ -193,7 +196,8 @@ export const exerciseBlocks = (item: PaperItem, inlineSolutions: boolean): Sheet
     if (!subs.length && inlineSolutions && b.solution?.html) out.push({ key: k(`q${bi}sol`), node: <Solution content={withMethod(b)} /> });
     subs.forEach((sq, i) => {
       out.push({ key: k(`q${bi}.${i}`), node: (
-        <div className={`fp-q fp-sq ${lastOfGroup(i) ? 'fp-q-last' : ''}`}>
+        <div className={`fp-q fp-sq ${bare && i === 0 ? 'fp-sq-first' : ''} ${lastOfGroup(i) ? 'fp-q-last' : ''}`}>
+          {bare && i === 0 && <span className="fp-num">{q}.</span>}
           <span className="fp-num">{letter(i)})</span>
           <Rich content={sq.content} />
           <span className="fp-pts">{Number(sq.points) > 0 ? `(${formatPoints(Number(sq.points))})` : ''}</span>
@@ -334,19 +338,19 @@ export const sheetHeaderBlocks = (h: SheetHeader): SheetBlock[] => {
     blocks.push({ key: 'top', node: (
       <div className="fp-tab">
         <div><Cell label="Établissement" value={custom.school} /><Cell label="Professeur" value={custom.teacher} /></div>
-        <div className="fp-tab-mid"><strong>{data.kindLabel}</strong>{subtitle && <small>{subtitle}</small>}</div>
+        <div className="fp-tab-mid"><strong>{data.kindLabel}</strong>{subtitle && <small>{subtitle}</small>}<span className="fp-site">fidni.fr</span></div>
         <div><Cell label="Classe" value={custom.className} /><Cell label="Année scolaire" value={custom.schoolYear} /></div>
       </div>
     ) });
   } else if (modele === 'sobre') {
-    if (hasInfo) {
-      blocks.push({ key: 'top', node: (
-        <div className="fp-sobre">
-          <div>{custom.school && <p>{custom.school}</p>}{custom.teacher && <p>{custom.teacher}</p>}</div>
-          <div className="fp-info-right">{custom.className && <p>{custom.className}</p>}{custom.schoolYear && <p>{custom.schoolYear}</p>}</div>
-        </div>
-      ) });
-    }
+    // Toujours une ligne en haut : établissement à gauche ; classe, année et « fidni.fr » à droite (04/12/2026, Natsu :
+    // la mention du site sur toutes les mises en page).
+    blocks.push({ key: 'top', node: (
+      <div className="fp-sobre">
+        <div>{custom.school && <p>{custom.school}</p>}{custom.teacher && <p>{custom.teacher}</p>}</div>
+        <div className="fp-info-right">{custom.className && <p>{custom.className}</p>}{custom.schoolYear && <p>{custom.schoolYear}</p>}<p className="fp-site">fidni.fr</p></div>
+      </div>
+    ) });
   } else {
     blocks.push({ key: 'top', node: (
       <header className="fp-top">
