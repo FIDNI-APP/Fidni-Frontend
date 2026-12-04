@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { ModalShell } from '@/components/enregistrements/ModalShell';
 import { messagerieApi, raisonRefus, type Message } from '@/lib/api/messagerieApi';
+import { MESSAGERIE_ACTIVE } from '@/lib/features';
 import { ChoixPartage } from './ChoixPartage';
 import { t } from '@/i18n';
 
@@ -171,6 +172,33 @@ export const Composer: React.FC<{
   const item = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-[14px] font-medium text-ink hover:bg-[#f7f6f3]';
   const rond = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors';
 
+  const partage = (
+    <ChoixPartage open={dialogue === 'partage'} onClose={() => setDialogue(null)}
+      onChoisir={async (p) => {
+        try { onEnvoye(await messagerieApi.partager(conversation, p)); setDialogue(null); } catch (e) { toast.error(raisonRefus(e, t('Envoi impossible pour le moment.'))); }
+      }} />
+  );
+  const defi = <ChoixDefi open={dialogue === 'defi'} onClose={() => setDialogue(null)} conversation={conversation} onEnvoye={onEnvoye} />;
+
+  // Échanges seuls (04/12/2026, Natsu : « on ne peut pas forcément écrire ») : deux gestes, rien d'autre.
+  if (!MESSAGERIE_ACTIVE) {
+    const geste = 'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 text-[13.5px] font-semibold text-ink transition-colors hover:bg-[#f7f6f3]';
+    return (
+      <>
+        <div className={`flex gap-2 border-t border-line bg-white ${compact ? 'px-2.5 py-2.5' : 'px-3 py-3 sm:px-4'}`}>
+          <button type="button" onClick={() => setDialogue('partage')} className={geste} title={t('Envoyer un exercice, une leçon, un théorème…')}>
+            <BookOpen className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden /> <span className="truncate">{t('Envoyer')}</span>
+          </button>
+          <button type="button" onClick={() => setDialogue('defi')} className={geste} title={t('Lancer un défi')}>
+            <Swords className="h-4 w-4 shrink-0 text-gold" aria-hidden /> <span className="truncate">{t('Défier')}</span>
+          </button>
+        </div>
+        {partage}
+        {defi}
+      </>
+    );
+  }
+
   if (vocal.enCours) {
     return (
       <div className="flex items-center gap-2 border-t border-line px-3 py-2.5">
@@ -232,11 +260,8 @@ export const Composer: React.FC<{
         )}
       </form>
 
-      <ChoixPartage open={dialogue === 'partage'} onClose={() => setDialogue(null)}
-        onChoisir={async (p) => {
-          try { onEnvoye(await messagerieApi.partager(conversation, p)); setDialogue(null); } catch (e) { toast.error(raisonRefus(e, t('Envoi impossible pour le moment.'))); }
-        }} />
-      <ChoixDefi open={dialogue === 'defi'} onClose={() => setDialogue(null)} conversation={conversation} onEnvoye={onEnvoye} />
+      {partage}
+      {defi}
       {dialogue === 'formule' && (
         <Suspense fallback={null}>
           <MiniMathDialog mode="insert" onClose={() => setDialogue(null)} onSubmit={({ latex, display }) => { insererFormule(latex, display); setDialogue(null); }} />

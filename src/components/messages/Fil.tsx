@@ -18,6 +18,7 @@ import { messagerieApi, raisonRefus, type Conversation, type EtatAppel, type Mes
 import { AvatarConversation, Bulle, ChoixContacts, LigneSysteme, jour } from './parts';
 import { BarreMinuteur } from './Cartes';
 import { Composer } from './Composer';
+import { MESSAGERIE_ACTIVE } from '@/lib/features';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
@@ -213,7 +214,7 @@ export const Fil: React.FC<{
   const parId = Object.fromEntries(conv.membres.map((x) => [x.id, x]));
   const autres = conv.membres.filter((x) => x.id !== moi);
   const enAppel = m.appel?.conversation === id;
-  const appelSansMoi = conv.appel && !enAppel;
+  const appelSansMoi = MESSAGERIE_ACTIVE && conv.appel && !enAppel;
   // « Vu » : sous mon dernier message, quand l'autre l'a lu (conversation à deux).
   const monDernier = [...msgs].reverse().find((x) => x.auteur === moi && x.id > 0 && x.type !== 'systeme' && x.type !== 'appel');
   const vuPar = !groupe && monDernier && autres[0]?.lu_jusqu_a && Date.parse(autres[0].lu_jusqu_a) >= Date.parse(monDernier.created_at);
@@ -264,7 +265,7 @@ export const Fil: React.FC<{
             <p className="truncate text-[12.5px] text-brand">{quiEcrit.length === 1 ? t('{name} écrit…', { name: quiEcrit[0]! }) : t('Plusieurs personnes écrivent…')}</p>
           ) : sousTitre ? <p className="truncate text-[12.5px] text-ink-faint">{sousTitre}</p> : null}
         </div>
-        {!conv.lecture_seule && (
+        {MESSAGERIE_ACTIVE && !conv.lecture_seule && (
           <>
             <button type="button" onClick={() => void m.lancer(id, false)} disabled={!!m.appel && !enAppel} aria-label={t('Appel audio')} title={t('Appel audio')}
               className={`inline-flex h-10 ${compact ? 'w-8' : 'w-10'} shrink-0 items-center justify-center rounded-xl text-ink-soft hover:bg-[#f2f1ee] hover:text-ink disabled:opacity-40`}>
@@ -285,7 +286,7 @@ export const Fil: React.FC<{
         )}
       </header>
 
-      {conv.minuteur && (
+      {MESSAGERIE_ACTIVE && conv.minuteur && (
         <BarreMinuteur mn={conv.minuteur}
           onArreter={() => void messagerieApi.minuteur(id, 'arreter').then(charger).catch(() => toast.error(t('Action impossible pour le moment.')))}
           onAppel={!conv.appel && !m.appel && !conv.lecture_seule ? () => void m.lancer(id, false) : undefined} />
@@ -320,7 +321,8 @@ export const Fil: React.FC<{
         )}
         {msgs.length === 0 && (
           <p className="mx-auto mt-10 max-w-xs text-center text-[13.5px] leading-relaxed text-ink-soft">
-            {groupe ? t('Le groupe est prêt. Dis bonjour, ou lancez un appel.') : t('Dis bonjour à {name}.', { name: conv.titre })}
+            {!MESSAGERIE_ACTIVE ? t('Ce que vous vous envoyez reste ici.')
+              : groupe ? t('Le groupe est prêt. Dis bonjour, ou lancez un appel.') : t('Dis bonjour à {name}.', { name: conv.titre })}
           </p>
         )}
         {msgs.map((msg, i) => {

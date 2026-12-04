@@ -20,7 +20,7 @@ import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
 import { Avatar } from '@/components/discussions/parts';
 import { useMiniMathDockSelect } from '@/components/editor/minimath/dock';
 import { useMobileTabBarVisible } from '@/components/layout/nav';
-import { MESSAGERIE_ACTIVE } from '@/lib/features';
+import { BOITE_ACTIVE, MESSAGERIE_ACTIVE } from '@/lib/features';
 import { tempsReel } from '@/lib/tempsReel';
 import { messagerieApi, raisonRefus, type Conversation, type EtatAppel, type Membre, type Message } from '@/lib/api/messagerieApi';
 import { nomAffiche } from '@/lib/nomAffiche';
@@ -30,6 +30,9 @@ import { Fil } from './Fil';
 import { PANNEAU_W, RAIL_W, chatDock, useChatDock } from './etatChat';
 
 const RAIL_MAX = 8;
+// Échanges seuls (04/12/2026) : on ne s'écrit pas, on s'envoie des exercices et des défis.
+const libTitre = () => (MESSAGERIE_ACTIVE ? t('Messages') : t('Échanges'));
+const libNouveau = () => (MESSAGERIE_ACTIVE ? t('Nouveau message') : t('Nouvel échange'));
 
 const useEcran = (q: string) => {
   const [ok, setOk] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
@@ -48,7 +51,7 @@ export function useChatDisponible() {
   const { pathname } = useLocation();
   const miniMath = useMiniMathDockSelect((s) => s.mounted.length > 0);
   const barre = useMobileTabBarVisible();
-  return MESSAGERIE_ACTIVE && !!auth?.isAuthenticated && !pathname.startsWith('/messages') && !/\/pdf\/?$/.test(pathname)
+  return BOITE_ACTIVE && !!auth?.isAuthenticated && !pathname.startsWith('/messages') && !/\/pdf\/?$/.test(pathname)
     && !pathname.startsWith('/documents/') && !miniMath && barre;
 }
 
@@ -111,8 +114,8 @@ const ListePanneau: React.FC<{
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 border-b border-line px-3 py-2">
-        <h2 className="flex-1 text-[16px] font-semibold text-ink">{t('Messages')}</h2>
-        <button type="button" onClick={onNouveau} aria-label={t('Nouveau message')} title={t('Nouveau message ou groupe')}
+        <h2 className="flex-1 text-[16px] font-semibold text-ink">{libTitre()}</h2>
+        <button type="button" onClick={onNouveau} aria-label={libNouveau()} title={(MESSAGERIE_ACTIVE ? t('Nouveau message ou groupe') : t('Nouvel échange'))}
           className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-ink-soft hover:bg-[#f2f1ee] hover:text-ink">
           <SquarePen className="h-[18px] w-[18px]" />
         </button>
@@ -128,7 +131,7 @@ const ListePanneau: React.FC<{
           <div className="px-4 py-10 text-center">
             <MessageCircle className="mx-auto h-7 w-7 text-ink-faint" aria-hidden />
             <p className="mt-3 text-[14.5px] font-semibold text-ink">{t('Personne pour l’instant')}</p>
-            <p className="mx-auto mt-1 max-w-[260px] text-[13px] leading-relaxed text-ink-soft">{t('Suivez-vous tous les deux pour vous écrire.')}</p>
+            <p className="mx-auto mt-1 max-w-[260px] text-[13px] leading-relaxed text-ink-soft">{(MESSAGERIE_ACTIVE ? t('Suivez-vous tous les deux pour vous écrire.') : t('Suivez-vous tous les deux pour vous envoyer des exercices.'))}</p>
             <Link to="/membres" onClick={chatDock.fermer} className="fd-btn-ghost mt-4 inline-flex min-h-10">{t('Trouver des membres')}</Link>
           </div>
         ) : (
@@ -242,7 +245,7 @@ const ChatDockActif: React.FC = () => {
   const nonLus = messagerie?.nonLus ?? 0;
 
   const panneau = s.ouvert && (
-    <aside aria-label={t('Messages')}
+    <aside aria-label={libTitre()}
       style={ordinateur ? { width: PANNEAU_W, insetInlineEnd: s.replie ? 0 : RAIL_W } : undefined}
       className={`fixed z-[60] flex flex-col bg-white print:hidden ${ordinateur
         ? `inset-y-0 border-s border-line ${pousse ? '' : 'shadow-[-16px_0_40px_-24px_rgba(20,18,16,.45)]'}`
@@ -263,7 +266,7 @@ const ChatDockActif: React.FC = () => {
         <nav aria-label={t('Conversations')} style={{ width: RAIL_W }}
           className="fixed inset-y-0 end-0 z-[55] flex flex-col items-center gap-1.5 border-s border-line bg-white py-2.5 print:hidden">
           <button type="button" onClick={() => (s.ouvert && !s.conversation ? chatDock.fermer() : chatDock.ouvrir(null))}
-            aria-label={t('Messages')} title={t('Messages')} aria-expanded={s.ouvert && !s.conversation}
+            aria-label={libTitre()} title={libTitre()} aria-expanded={s.ouvert && !s.conversation}
             className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
               s.ouvert && !s.conversation ? 'bg-brand-soft text-brand-hover' : 'text-ink-soft hover:bg-[#f2f1ee] hover:text-ink'}`}>
             <MessageCircle className="h-5 w-5" />
@@ -292,7 +295,7 @@ const ChatDockActif: React.FC = () => {
               );
             })}
           </ul>
-          <button type="button" onClick={() => setNouveau(true)} aria-label={t('Nouveau message')} title={t('Nouveau message ou groupe')}
+          <button type="button" onClick={() => setNouveau(true)} aria-label={libNouveau()} title={(MESSAGERIE_ACTIVE ? t('Nouveau message ou groupe') : t('Nouvel échange'))}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-line text-ink-soft hover:border-ink/30 hover:text-ink">
             <Plus className="h-[18px] w-[18px]" />
           </button>
@@ -303,14 +306,14 @@ const ChatDockActif: React.FC = () => {
         </nav>
       )}
       {ordinateur && s.replie && !s.ouvert && (
-        <button type="button" onClick={() => chatDock.replier(false)} aria-label={t('Afficher le chat')} title={t('Messages')}
+        <button type="button" onClick={() => chatDock.replier(false)} aria-label={t('Afficher le chat')} title={libTitre()}
           className="fixed end-0 top-[55%] z-[55] inline-flex items-center gap-1 rounded-s-xl border border-e-0 border-line bg-white py-2.5 pe-1.5 ps-2 text-ink-soft shadow-[0_8px_24px_-12px_rgba(20,18,16,.4)] hover:text-ink print:hidden">
           <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
           <span className="relative"><MessageCircle className="h-5 w-5" /><Pastille n={nonLus} /></span>
         </button>
       )}
       {panneau}
-      <ChoixContacts open={nouveau} onClose={() => setNouveau(false)} titre={t('Nouveau message')} action={t('Écrire')} avecTitre
+      <ChoixContacts open={nouveau} onClose={() => setNouveau(false)} titre={libNouveau()} action={(MESSAGERIE_ACTIVE ? t('Écrire') : t('Ouvrir'))} avecTitre
         onValider={async (noms, titre) => {
           try {
             const c = await messagerieApi.creer(noms, { titre, groupe: noms.length > 1 });
