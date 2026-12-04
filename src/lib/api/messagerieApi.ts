@@ -27,7 +27,39 @@ export interface ContenuTag {
   chapter?: string | null;
 }
 
-export type TypeMessage = 'texte' | 'invitation' | 'appel' | 'systeme';
+export type TypeMessage = 'texte' | 'invitation' | 'appel' | 'systeme' | 'partage' | 'image' | 'vocal' | 'defi' | 'resultat';
+
+/** Carte d'un partage (04/12/2026), construite par le serveur. */
+export interface Partage {
+  genre: 'contenu' | 'question' | 'theoreme' | 'astuce';
+  contenu?: ContenuTag;
+  numero?: string;
+  extrait?: string;
+  theoreme?: { id: number; nom: string; niveau: string | null; chapitre: string | null; url: string };
+  astuce?: { slug: string; titre: string; resume: string; niveau: string; chapitre: string; url: string };
+}
+
+/** Défi entre amis : le défi du jour ou le quiz d'un chapitre. */
+export interface DonneesDefi {
+  genre: 'jour' | 'quiz';
+  url: string;
+  date?: string; titre?: string; theme?: string; difficulte?: string;
+  chapitre?: { id: number; nom: string }; niveau?: { id: number; nom: string } | null; type?: 'cours' | 'approfondissement';
+}
+
+/** Résultat que l'élève choisit de partager (relu par le serveur dans ses données). */
+export interface Resultat {
+  genre: 'defi' | 'serie' | 'quiz';
+  id: string | number;
+  titre?: string; essais?: number; jours?: number; chapitre?: string; type?: string; score?: number; max?: number;
+}
+
+export interface Minuteur { debut: string; travail: number; pause: number; par: number }
+
+export interface LigneDefi {
+  user: number; etat: 'pas_encore' | 'en_cours' | 'fini'; cache?: boolean;
+  trouve?: boolean; essais?: number; indices?: number; score?: number; max?: number;
+}
 
 export interface Message {
   id: number;
@@ -38,8 +70,18 @@ export interface Message {
   donnees: {
     contenu?: ContenuTag;
     video?: boolean; duree?: number; personnes?: number; manque?: boolean;
-    code?: 'ajout' | 'depart'; membre?: string;
+    code?: 'ajout' | 'depart' | 'minuteur' | 'minuteur-fin'; membre?: string; travail?: number; pause?: number;
+    /** Photo ou note vocale : lien signé (6 h), relatif à l'API. */
+    url?: string; largeur?: number; hauteur?: number; mime?: string;
+    /** Partage, défi, résultat : lus avec les types Partage, DonneesDefi, Resultat selon `type`. */
+    genre?: string;
+    numero?: string; extrait?: string; theoreme?: Partage['theoreme']; astuce?: Partage['astuce'];
+    date?: string; titre?: string; theme?: string; difficulte?: string;
+    chapitre?: { id: number; nom: string } | string; niveau?: { id: number; nom: string } | null; type?: string;
+    essais?: number; jours?: number; score?: number; max?: number;
   };
+  /** Réactions : genre → ids des membres. */
+  reactions?: { bravo?: number[]; merci?: number[] };
   created_at: string;
   supprime: boolean;
   /** Envoi en cours (pas encore confirmé par le serveur). */
@@ -69,6 +111,7 @@ export interface Conversation {
   lecture_seule: string;
   createur: number | null;
   appel: EtatAppel | null;
+  minuteur: Minuteur | null;
 }
 
 export const messagerieApi = {
@@ -94,6 +137,29 @@ export const messagerieApi = {
   contacts: (q = '') => api.get('/messagerie/contacts/', { params: q ? { q } : {} }).then((r) => r.data.results as Membre[]),
   avec: (username: string) =>
     api.get(`/messagerie/avec/${encodeURIComponent(username)}/`).then((r) => r.data as { id: number | null; peut_ecrire: boolean }),
+  /** Photo (image) ou note vocale (vocal, durée en secondes). */
+  fichier: (id: number, genre: 'image' | 'vocal', fichier: Blob, opts: { texte?: string; duree?: number; nom?: string } = {}) => {
+    const f = new FormData();
+    f.append('genre', genre);
+    f.append('fichier', fichier, opts.nom || (genre === 'image' ? 'photo.jpg' : 'note'));
+    if (opts.texte) f.append('texte', opts.texte);
+    if (opts.duree) f.append('duree', String(opts.duree));
+    return api.post(`/messagerie/conversations/${id}/fichier/`, f, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data as Message);
+  },
+  partager: (id: number, p: { genre: Partage['genre']; id: number | string; ancre?: string; texte?: string }) =>
+    api.post(`/messagerie/conversations/${id}/partager/`, p).then((r) => r.data as Message),
+  defi: (id: number, p: { genre: 'jour' } | { genre: 'quiz'; chapitre: number; niveau?: number; type?: string }) =>
+    api.post(`/messagerie/conversations/${id}/defi/`, p).then((r) => r.data as Message),
+  resultatsDefi: (messageId: number) =>
+    api.get(`/messagerie/messages/${messageId}/defi/`).then((r) => r.data as { resultats: LigneDefi[]; moi_fini: boolean }),
+  mesResultats: () => api.get('/messagerie/mes-resultats/')
+    .then((r) => r.data as { results: Resultat[]; quiz: { id: number; nom: string; niveau: number }[] }),
+  partagerResultat: (id: number, r: Resultat) =>
+    api.post(`/messagerie/conversations/${id}/resultat/`, { genre: r.genre, id: r.id }).then((x) => x.data as Message),
+  reagir: (messageId: number, genre: 'bravo' | 'merci') =>
+    api.post(`/messagerie/messages/${messageId}/reaction/`, { genre }).then((r) => r.data as { pose: boolean }),
+  minuteur: (id: number, action: 'lancer' | 'arreter', travail = 25, pause = 5) =>
+    api.post(`/messagerie/conversations/${id}/minuteur/`, { action, travail, pause }).then((r) => r.data.minuteur as Minuteur | null),
   ticket: () => api.post('/messagerie/ticket/').then((r) => r.data.ticket as string),
   ice: () => api.get('/messagerie/ice/').then((r) => (r.data.iceServers || []) as RTCIceServer[]),
 };
@@ -102,4 +168,10 @@ export const messagerieApi = {
 export function raisonRefus(e: unknown, defaut: string): string {
   const d = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
   return typeof d === 'string' && d ? d : defaut;
+}
+
+/** Adresse complète d'une photo ou d'une note vocale (lien signé relatif à l'API). */
+export function lienFichier(url?: string): string {
+  if (!url) return '';
+  return `${String(api.defaults.baseURL || '').replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
 }

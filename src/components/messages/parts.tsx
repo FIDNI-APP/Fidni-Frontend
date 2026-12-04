@@ -1,11 +1,12 @@
 /** Morceaux de la messagerie (13/11/2026) : bulles, lignes du site, invitation à travailler, choix des contacts. */
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Flag, Loader2, Phone, PhoneMissed, Search, Trash2, Users, Video } from 'lucide-react';
+import { Check, Flag, Loader2, Phone, PhoneMissed, Search, Timer, Trash2, Users, Video } from 'lucide-react';
 import { ModalShell } from '@/components/enregistrements/ModalShell';
 import { Avatar } from '@/components/discussions/parts';
 import { MathText } from '@/components/skilliq/MathText';
 import { messagerieApi, type Conversation, type Membre, type Message } from '@/lib/api/messagerieApi';
+import { CarteDefi, CarteImage, CartePartage, CarteResultat, CarteVocal, Reactions } from './Cartes';
 import { dateLocale, t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
@@ -41,9 +42,18 @@ export function apercu(m: Message | null, moi: number, membres: Membre[]): strin
   const auteur = m.auteur === moi ? t('Toi') : nomAffiche(membres.find((x) => x.id === m.auteur));
   if (m.type === 'appel') return m.donnees.manque ? t('Appel manqué') : (m.donnees.video ? t('Appel vidéo') : t('Appel'));
   if (m.type === 'invitation') return t('{name} propose : {titre}', { name: auteur, titre: m.donnees.contenu?.title ?? '' });
-  if (m.type === 'systeme') return m.donnees.code === 'ajout' ? t('{name} a rejoint le groupe', { name: m.donnees.membre ?? '' })
-    : t('{name} a quitté le groupe', { name: m.donnees.membre ?? '' });
-  return m.auteur === moi ? `${t('Toi')} : ${m.texte}` : m.texte;
+  if (m.type === 'systeme') {
+    if (m.donnees.code === 'minuteur') return t('Révision lancée');
+    if (m.donnees.code === 'minuteur-fin') return t('Révision terminée');
+    return m.donnees.code === 'ajout' ? t('{name} a rejoint le groupe', { name: m.donnees.membre ?? '' })
+      : t('{name} a quitté le groupe', { name: m.donnees.membre ?? '' });
+  }
+  const type = ({
+    image: t('Photo'), vocal: t('Note vocale'), defi: t('Défi'), resultat: t('Résultat'),
+    partage: m.donnees.contenu?.title ?? m.donnees.theoreme?.nom ?? m.donnees.astuce?.titre ?? t('Partage'),
+  } as Record<string, string>)[m.type];
+  const texte = type ? (m.texte ? `${type} · ${m.texte}` : type) : m.texte;
+  return m.auteur === moi ? `${t('Toi')} : ${texte}` : texte;
 }
 
 /** Les avatars d'une conversation : un seul (directe), ou deux qui se chevauchent (groupe). */
@@ -75,6 +85,12 @@ export const LigneSysteme: React.FC<{ m: Message; membres: Membre[]; moi: number
     texte = t('{auteur} a ajouté {membre}', { auteur, membre: m.donnees.membre ?? '' });
   } else if (m.donnees.code === 'depart') {
     texte = t('{membre} a quitté le groupe', { membre: m.donnees.membre ?? '' });
+  } else if (m.donnees.code === 'minuteur') {
+    Icone = Timer;
+    texte = t('{auteur} lance une révision : {travail} min, pause {pause} min', { auteur, travail: m.donnees.travail ?? 25, pause: m.donnees.pause ?? 5 });
+  } else if (m.donnees.code === 'minuteur-fin') {
+    Icone = Timer;
+    texte = t('{auteur} a arrêté la révision', { auteur });
   }
   return (
     <p className={`mx-auto my-2 flex w-max max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] ${
@@ -110,8 +126,20 @@ export const CarteInvitation: React.FC<{ m: Message; conversation: number; de: s
 export const Bulle: React.FC<{
   m: Message; moi: boolean; debutGroupe: boolean; finGroupe: boolean; auteur?: Membre; groupe: boolean;
   onSupprimer: () => void; onSignaler: () => void; onReessayer: () => void; vu?: boolean;
-}> = ({ m, moi, debutGroupe, finGroupe, auteur, groupe, onSupprimer, onSignaler, onReessayer, vu }) => {
+  /** Réactions : mon id, les membres (noms), et si l'on peut encore réagir (pas en lecture seule). */
+  moiId?: number; membres?: Membre[]; peutReagir?: boolean;
+}> = ({ m, moi, debutGroupe, finGroupe, auteur, groupe, onSupprimer, onSignaler, onReessayer, vu, moiId = 0, membres = [], peutReagir = false }) => {
   const envoi = !!m.client_id && !m.echec && m.id < 0;
+  const carte = !m.supprime && ['partage', 'image', 'vocal', 'defi', 'resultat'].includes(m.type);
+  const legende = !m.supprime && m.texte && (m.type === 'partage' || m.type === 'image' || m.type === 'resultat');
+  const bulleTexte = (texte: string) => (
+    <div dir="auto" title={heure(m.created_at)}
+      className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14.5px] leading-relaxed ${
+        m.supprime ? 'border border-dashed border-line bg-transparent italic text-ink-faint'
+          : moi ? 'bg-brand-soft text-ink' : 'border border-line bg-white text-ink'} ${envoi ? 'opacity-60' : ''}`}>
+      {m.supprime ? t('Message supprimé') : <MathText text={texte} />}
+    </div>
+  );
   return (
     <div className={`group/b flex items-end gap-2 ${moi ? 'flex-row-reverse' : ''} ${debutGroupe ? 'mt-3' : 'mt-0.5'}`}>
       {!moi && groupe && (
@@ -121,16 +149,19 @@ export const Bulle: React.FC<{
         {!moi && groupe && debutGroupe && auteur && (
           <Link to={`/profile/${auteur.username}`} className="mb-0.5 px-1 text-[12px] font-medium text-ink-faint hover:underline">{nomAffiche(auteur)}</Link>
         )}
-        {m.type === 'invitation' ? (
+        {m.type === 'invitation' && !m.supprime ? (
           <CarteInvitation m={m} conversation={m.conversation} de={nomAffiche(auteur)} moi={moi} />
-        ) : (
-          <div dir="auto" title={heure(m.created_at)}
-            className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14.5px] leading-relaxed ${
-              m.supprime ? 'border border-dashed border-line bg-transparent italic text-ink-faint'
-                : moi ? 'bg-brand-soft text-ink' : 'border border-line bg-white text-ink'} ${envoi ? 'opacity-60' : ''}`}>
-            {m.supprime ? t('Message supprimé') : <MathText text={m.texte} />}
+        ) : carte ? (
+          <div className={`flex flex-col gap-1 ${moi ? 'items-end' : 'items-start'}`}>
+            {m.type === 'partage' && <CartePartage m={m} />}
+            {m.type === 'image' && <CarteImage m={m} />}
+            {m.type === 'vocal' && <CarteVocal m={m} moi={moi} />}
+            {m.type === 'defi' && <CarteDefi m={m} membres={membres} moi={moiId} />}
+            {m.type === 'resultat' && <CarteResultat m={m} de={nomAffiche(auteur)} moi={moi} />}
+            {legende && bulleTexte(m.texte)}
           </div>
-        )}
+        ) : bulleTexte(m.texte)}
+        {!m.supprime && m.id > 0 && <Reactions m={m} moi={moiId} membres={membres} peut={peutReagir} />}
         {(finGroupe || m.echec) && (
           <p className="fd-nums mt-0.5 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-faint">
             {m.echec ? (
@@ -142,8 +173,14 @@ export const Bulle: React.FC<{
         )}
       </div>
       {/* Actions au survol (ordinateur) ou à l'appui (téléphone : boutons toujours visibles mais discrets). */}
-      {!m.supprime && m.id > 0 && m.type === 'texte' && (
-        <div className="mb-5 flex shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover/b:opacity-100 [@media(pointer:coarse)]:opacity-60">
+      {!m.supprime && m.id > 0 && m.type !== 'systeme' && m.type !== 'appel' && (
+        <div className="mb-5 flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/b:opacity-100 [@media(pointer:coarse)]:opacity-60">
+          {!moi && peutReagir && (['bravo', 'merci'] as const).map((g) => (
+            <button key={g} type="button" onClick={() => void messagerieApi.reagir(m.id, g).catch(() => {})}
+              className="inline-flex h-8 items-center rounded-lg px-1.5 text-[11.5px] font-semibold text-ink-faint hover:bg-[#f2f1ee] hover:text-brand-hover">
+              {g === 'bravo' ? t('Bravo') : t('Merci')}
+            </button>
+          ))}
           {moi ? (
             <button type="button" onClick={onSupprimer} aria-label={t('Supprimer le message')} title={t('Supprimer')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-[#f2f1ee] hover:text-[#a23b34]">

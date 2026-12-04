@@ -12,7 +12,7 @@
  */
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Home, ListChecks, Menu } from 'lucide-react';
+import { BookOpen, Home, ListChecks, Menu, MessageCircle } from 'lucide-react';
 import { APlusIcon } from '@/components/icons/APlusIcon';
 import { LessonIcon } from '@/components/icons/LessonIcon';
 import { useAuth } from '@/contexts/AuthContext';
@@ -21,6 +21,9 @@ import { trackAction } from '@/lib/usage';
 import { useQuizNouveau } from '@/components/skilliq/annonce';
 import { TABBAR_VAR, sectionHome, useDefiMenu, useMobileTabBarVisible } from './nav';
 import { t } from '@/i18n';
+import { MESSAGERIE_ACTIVE } from '@/lib/features';
+import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
+import { chatDock, useChatDock } from '@/components/messages/etatChat';
 
 // 56 px d'onglets + 1 px de bordure, plus la zone du geste d'accueil (iPhone).
 const TABBAR_HEIGHT = 'calc(57px + env(safe-area-inset-bottom, 0px))';
@@ -43,6 +46,10 @@ export const MobileTabBar: React.FC<{ menuOpen: boolean; onOpenMenu: () => void 
   // Défi du jour pas encore fait : point doré sur « Menu », où se trouve son entrée.
   const defi = useDefiMenu();
   const defiAFaire = !!defi?.aujourdhui && !defi.fait;
+  // Messages (04/12/2026) : le chat s'ouvre en plein écran, sans quitter la page.
+  const messagerie = useMessagerieFacultative();
+  const chat = useChatDock();
+  const avecChat = MESSAGERIE_ACTIVE && isAuthenticated && !pathname.startsWith('/messages');
 
   // Hauteur publiée pour les éléments fixés en bas (0 sur ordinateur : la barre y est masquée).
   useEffect(() => {
@@ -114,6 +121,22 @@ export const MobileTabBar: React.FC<{ menuOpen: boolean; onOpenMenu: () => void 
             </Link>
           </li>
         ))}
+        {avecChat && (
+          <li className="flex flex-1 min-w-0">
+            <button type="button" onClick={() => { trackAction('barre-mobile'); chatDock.basculer(); }} aria-expanded={chat.ouvert}
+              className={`${cell} ${chat.ouvert ? 'font-semibold text-ink' : 'font-medium text-ink-faint hover:text-ink-soft'}`}>
+              <span aria-hidden className={`relative ${pill(chat.ouvert)}`}>
+                <MessageCircle className="h-5 w-5" />
+                {(messagerie?.nonLus ?? 0) > 0 && (
+                  <span className="fd-nums absolute end-1 -top-0.5 min-w-[17px] rounded-full bg-brand px-1 text-center text-[10px] font-semibold leading-[17px] text-white ring-2 ring-white">
+                    {messagerie!.nonLus > 9 ? '9+' : messagerie!.nonLus}
+                  </span>
+                )}
+              </span>
+              <span>{t('Messages')}</span>
+            </button>
+          </li>
+        )}
         <li className="flex flex-1 min-w-0">
           <button
             type="button"

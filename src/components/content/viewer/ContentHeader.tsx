@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookMarked, Bookmark, ChevronLeft, Copy, Flag, History, ListPlus, Loader2, MoreHorizontal, Pencil, Printer,
-  School, Share2, Trash2, UserRound, Users,
+  School, Send, Share2, Trash2, UserRound, Users,
 } from 'lucide-react';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import type { ContentEnseignant, ContentExercise, ContentExam, ContentLesson, NumeroContenu } from '@/types/content';
@@ -63,6 +63,8 @@ interface ContentHeaderProps {
   hideTabs?: boolean;
   /** « À plusieurs » : inviter des abonnés mutuels à travailler ce sujet ensemble (13/11/2026). */
   onTogether?: () => void;
+  /** Envoyer ce contenu à un ami (messagerie, 04/12/2026). */
+  onEnvoyer?: () => void;
 }
 
 const timeAgo = (iso?: string) => {
@@ -97,7 +99,7 @@ const MenuItem: React.FC<{ icon: React.ElementType; onClick: () => void; childre
 
 export const ContentHeader: React.FC<ContentHeaderProps> = ({
   content, contentType, isSaved, isSaving, onToggleSave, isAuthor, onDelete, onPrint, onCopy, onReport,
-  activeTab, onTabChange, basePath, solutionCount = 0, commentCount = 0, onCollect, sessionCount = 0, onTogether,
+  activeTab, onTabChange, basePath, solutionCount = 0, commentCount = 0, onCollect, sessionCount = 0, onTogether, onEnvoyer,
   onOpenHistory, hideTabs = false,
 }) => {
   const navigate = useNavigate();
@@ -202,6 +204,11 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
             {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bookmark className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />}
             <span className="hidden sm:inline">{isSaved ? t('Enregistré') : t('Enregistrer')}</span>
           </button>
+          {onEnvoyer && (
+            <button type="button" onClick={onEnvoyer} aria-label={t('Envoyer à un ami')} title={t('Envoyer à un ami')} className={headBtn}>
+              <Send className="h-4 w-4" /> <span className="hidden sm:inline">{t('Envoyer')}</span>
+            </button>
+          )}
           {onTogether && (
             <button type="button" onClick={onTogether} data-tour="detail-plusieurs" aria-label={t('Travailler à plusieurs')} title={t('Travailler à plusieurs')} className={headBtn}>
               <Users className="h-4 w-4" /> <span className="hidden sm:inline">{t('À plusieurs')}</span>

@@ -9,6 +9,7 @@ import { IdentityGate } from '@/components/profile/IdentityForm';
 import { Nouveautes } from '@/components/nouveautes/Nouveautes';
 import Footer from './Footer';
 import { BreadcrumbProvider } from '@/contexts/BreadcrumbContext';
+import { ChatDock } from '@/components/messages/ChatDock';
 
 const COLLAPSE_KEY = 'fd-sidebar-collapsed';
 
@@ -65,7 +66,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showFooter = true 
           onCloseMobile={() => setMobileOpen(false)}
         />
         {/* Sur téléphone, la barre d'onglets du bas ne doit cacher ni la fin de la page ni le pied de page. */}
-        <div className="flex-1 flex flex-col min-w-0" style={{ paddingBottom: TABBAR_OFFSET }}>
+        {/* Chat à droite (04/12/2026) : il pousse la page de --fd-chat-w au lieu de la couvrir. */}
+        <div className="flex-1 flex flex-col min-w-0 md:pe-[var(--fd-chat-w,0px)] md:transition-[padding] md:duration-200" style={{ paddingBottom: TABBAR_OFFSET }}>
           <OnboardingBanner />
           <IdentityGate />
           <Nouveautes />
@@ -74,6 +76,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showFooter = true 
           {showFooter && <Footer />}
         </div>
         <MobileTabBar menuOpen={mobileOpen} onOpenMenu={() => setMobileOpen(true)} />
+        <ChatDock />
       </div>
     </BreadcrumbProvider>
   );

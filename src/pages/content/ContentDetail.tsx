@@ -53,7 +53,8 @@ import { SignupBanner, SignupCard } from '@/components/auth/SignupPrompt';
 import { AddToRevisionListModal } from '@/components/revision/AddToRevisionListModal';
 import { AddToNotebookModal } from '@/components/notebook/AddToNotebookModal';
 import { labelsFromContent } from '@/components/revision/RevisionLabelPicker';
-import type { AssessChanges } from '@/components/content/viewer/ExerciseRenderer';
+import { EnvoyerQuestionContext, questionAnchor, type AssessChanges } from '@/components/content/viewer/ExerciseRenderer';
+import { EnvoyerAmi, type AEnvoyer } from '@/components/messages/EnvoyerAmi';
 import type { FlexibleExerciseStructure } from '@/components/content/editor/FlexibleExerciseEditor';
 import { assessablePaths } from '@/lib/utils/contentHelpers';
 import { trackAction } from '@/lib/usage';
@@ -235,6 +236,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
   const salleParam = searchParams.get('salle');
   const salle = salleParam && /^\d+$/.test(salleParam) ? Number(salleParam) : null;
   const [choixGroupe, setChoixGroupe] = useState(false);
+  const [aEnvoyer, setAEnvoyer] = useState<AEnvoyer | null>(null);
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const { openModal, setInitialTab } = useAuthModal();
   const [showReport, setShowReport] = useState(false);
@@ -714,7 +716,11 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
     </>
   );
 
+  // Envoyer une question précise à un ami (pas pendant une épreuve).
+  const envoyerQuestion = MESSAGERIE_ACTIVE && isAuthenticated && !examRunning
+    ? (path: string) => setAEnvoyer({ genre: 'question', id: content.id, ancre: questionAnchor(path) }) : null;
   return (
+    <EnvoyerQuestionContext.Provider value={envoyerQuestion}>
     <div className="min-h-screen bg-paper pb-24">
       {copying && <CopyContentDialog content={content} kind={contentType} onClose={() => setCopying(false)} />}
       {/* Titre de l'onglet (le serveur envoie déjà le même titre aux moteurs de recherche : config/seo.py). */}
@@ -752,6 +758,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
           onOpenHistory={isLesson ? undefined : timerHook.loadHistory}
           hideTabs={examRunning}
           onTogether={MESSAGERIE_ACTIVE && isAuthenticated && !salle ? () => setChoixGroupe(true) : undefined}
+          onEnvoyer={MESSAGERIE_ACTIVE && isAuthenticated && !examRunning ? () => setAEnvoyer({ genre: 'contenu', id: content.id }) : undefined}
         />
 
         {/* « Où en es-tu ? » : en haut, au-dessus de la feuille (pas pendant l'épreuve). */}
@@ -828,6 +835,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
 
       <SignupBanner contentId={id} />
 
+      {MESSAGERIE_ACTIVE && isAuthenticated && <EnvoyerAmi envoi={aEnvoyer} onClose={() => setAEnvoyer(null)} />}
       {/* Travailler à plusieurs : choisir des abonnés mutuels, puis la salle s'ouvre ici. */}
       {MESSAGERIE_ACTIVE && isAuthenticated && (
         <ChoixContacts open={choixGroupe} onClose={() => setChoixGroupe(false)} titre={t('Travailler à plusieurs')} action={t('Inviter')}
@@ -892,6 +900,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
         onDeleteSession={handleDeleteSession}
       />
     </div>
+    </EnvoyerQuestionContext.Provider>
   );
 };
 

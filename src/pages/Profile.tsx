@@ -19,6 +19,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { MESSAGERIE_ACTIVE } from '@/lib/features';
+import { chatDock } from '@/components/messages/etatChat';
 import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
 import { messagerieApi, raisonRefus } from '@/lib/api/messagerieApi';
 import { SEO } from '@/components/layout/SEO';
@@ -157,10 +158,20 @@ const ActionsContact: React.FC<{ username: string }> = ({ username }) => {
       toast.error(raisonRefus(e, t('Appel impossible pour le moment.')));
     }
   };
+  // Écrire : le chat s'ouvre à droite (04/12/2026), sans quitter le profil.
+  const ecrire = async () => {
+    try {
+      const c = await messagerieApi.creer([username]);
+      chatDock.ouvrir(c.id);
+    } catch (e) {
+      toast.error(raisonRefus(e, t('Conversation impossible.')));
+      navigate(`/messages?avec=${encodeURIComponent(username)}`);
+    }
+  };
   const icone = 'inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-ink-soft transition-colors hover:text-ink disabled:opacity-40';
   return (
     <>
-      <button type="button" onClick={() => navigate(`/messages?avec=${encodeURIComponent(username)}`)} className="fd-btn-ghost min-h-10">
+      <button type="button" onClick={() => void ecrire()} className="fd-btn-ghost min-h-10">
         <MessageCircle className="h-4 w-4" /> {t('Écrire')}
       </button>
       <button type="button" onClick={() => void appeler(false)} disabled={!!m?.appel} aria-label={t('Appeler {name}', { name: username })} title={t('Appel audio')} className={icone}>
