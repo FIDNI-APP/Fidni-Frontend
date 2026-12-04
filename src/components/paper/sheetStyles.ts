@@ -117,6 +117,7 @@ export const SHEET_CONTENT_CSS = `
     margin-bottom: ${s(2)}; }
   .fp-q-last { margin-bottom: ${s(7)}; }
   .fp-sq { margin-left: 7mm; grid-template-columns: 6mm minmax(0, 1fr) auto; }
+  .fp-sq.fp-sq-first { margin-left: 0; grid-template-columns: 5mm 6mm minmax(0, 1fr) auto; }
   .fp-num { font-weight: 700; }
   .fp-pts { font-family: 'DM Sans', system-ui, sans-serif; font-size: ${f(0.773)}; color: #6b6862; white-space: nowrap; }
   .fp-sq-sol { margin-left: 15mm; }
