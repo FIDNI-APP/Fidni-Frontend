@@ -1,10 +1,10 @@
 /**
  * Membres (/membres, menu Communauté). Refonte du 09/11/2026 : trouver quelqu'un d'abord. Trois onglets gardés dans
  * l'adresse (?onglet=) :
- *  - Découvrir : la recherche, puis des visages, comme dans un trombinoscope (ta classe, les professeurs, les élèves de ton
- *    niveau : une rangée chacun et « Tout voir »), et en bas les deux classements ;
+ *  - Élèves de ton niveau : la recherche et leurs visages (04/12/2026 : plus de professeurs ni de classements) ;
  *  - Mon fil : ce que font ceux que tu suis (discussions lancées, badges gagnés, publications) ;
- *  - Abonnés : les demandes à valider, puis tes abonnés.
+ *  - Abonnés : les demandes à valider, puis tes abonnés ;
+ *  - Défis (04/12/2026) : défis entre amis (components/communaute/DefisAmis).
  * Réservé aux membres connectés (les profils restent publics, la recherche non).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,14 +14,14 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOpenSignup } from '@/components/auth/SignupPrompt';
 import { SEO } from '@/components/layout/SEO';
-import { CardsSkeleton, Page, PageHeader, QuietMenu, Section, UnderlineTabs } from '@/components/space/Page';
-import { getClassLevels } from '@/lib/api';
+import { CardsSkeleton, Page, PageHeader, Section, UnderlineTabs } from '@/components/space/Page';
 import {
-  communauteApi, type CarteMembre as Membre, type Decouvrir, type ElementFil, type PageMembres,
+  communauteApi, type CarteMembre as Membre, type ElementFil, type PageMembres,
 } from '@/lib/api/communauteApi';
 import { CarteMembre, LigneMembre, profilUrl } from '@/components/communaute/CarteMembre';
 import { BoutonSuivre } from '@/components/communaute/BoutonSuivre';
 import { ListeMembres } from '@/components/communaute/ListeMembres';
+import { OngletDefis } from '@/components/communaute/DefisAmis';
 import { useDemandes } from '@/components/communaute/useDemandes';
 import { Medaille, libelleBadge } from '@/components/communaute/art';
 import { MathText } from '@/components/skilliq/MathText';
@@ -30,8 +30,8 @@ import { confirmer } from '@/lib/confirmer';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
-type Onglet = 'decouvrir' | 'abonnements' | 'abonnes';
-const ONGLETS: Onglet[] = ['decouvrir', 'abonnements', 'abonnes'];
+type Onglet = 'decouvrir' | 'abonnements' | 'abonnes' | 'defis';
+const ONGLETS: Onglet[] = ['decouvrir', 'abonnements', 'abonnes', 'defis'];
 
 const GRILLE = 'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
 // Une seule rangée par section : ce qui dépasse attend « Tout voir ».
@@ -54,61 +54,26 @@ const VisagesSkeleton: React.FC = () => (
   </div>
 );
 
-const Visages: React.FC<{
-  titre: string;
-  membres: Membre[];
-  /** Mène à la liste complète (recherche filtrée). Sans lui : la section se déplie sur place. */
-  onVoirTout?: () => void;
-}> = ({ titre, membres, onVoirTout }) => {
-  const [tout, setTout] = useState(false);
-  // Hauteur de doigt, le texte en bas : il s'aligne sur la ligne du titre de la section.
-  const lien = 'inline-flex min-h-10 items-end pb-0.5 font-semibold text-brand-hover hover:underline';
-  const action = onVoirTout ? <button type="button" onClick={onVoirTout} className={lien}>{t('Tout voir ›')}</button>
-    : membres.length > 5 ? <button type="button" onClick={() => setTout((v) => !v)} className={lien}>{tout ? t('Voir moins') : t('Tout voir ›')}</button>
-      : undefined;
-  return (
-    <Section title={t(titre)} action={action}>
-      <div className={`${GRILLE} mt-2 ${tout ? '' : UNE_RANGEE}`}>
-        {membres.map((m) => <CarteMembre key={m.id} membre={m} />)}
-      </div>
-    </Section>
-  );
-};
+/* ────── Élèves de ton niveau ────── */
 
-const Classement: React.FC<{ titre: React.ReactNode; lignes: { membre: Membre; n: number }[]; unite: (n: number) => string }> = ({ titre, lignes, unite }) => (
-  <section className="min-w-0">
-    <h2 className="fd-display text-[20px] leading-tight text-ink">{titre}</h2>
-    <ol className="mt-2">
-      {lignes.slice(0, 3).map(({ membre, n }, i) => (
-        <li key={membre.id} className="flex items-center gap-3 border-b border-line last:border-0">
-          <span className="fd-nums w-4 shrink-0 text-center text-[14px] font-semibold text-ink-faint">{i + 1}</span>
-          <div className="min-w-0 flex-1">
-            <LigneMembre membre={membre} taille={36}
-              droite={<span className="fd-nums shrink-0 text-[14px] font-medium text-ink-soft">{unite(n)}</span>} />
-          </div>
-        </li>
-      ))}
-    </ol>
-  </section>
-);
-
-/* ────── Découvrir ────── */
-
+/**
+ * 04/12/2026 (Natsu) : plus de professeurs ni de classements ici, seulement les élèves de ton niveau, avec la
+ * recherche par nom. Sans niveau choisi (équipe), tous les élèves.
+ */
 const OngletDecouvrir: React.FC = () => {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
-  const role = params.get('role') ?? '';
-  const niveau = params.get('niveau') ?? '';
   const [saisie, setSaisie] = useState(q);
-  const [niveaux, setNiveaux] = useState<{ id: string; name: string }[]>([]);
-  const [decouvrir, setDecouvrir] = useState<Decouvrir | null>(null);
   const [resultats, setResultats] = useState<PageMembres | null>(null);
   const [page, setPage] = useState(1);
   const [erreur, setErreur] = useState(false);
-  const recherche = !!(q || role || niveau);
 
-  useEffect(() => { getClassLevels().then((l) => setNiveaux(l.map((x) => ({ id: String(x.id), name: x.name })))).catch(() => {}); }, []);
+  const niveau = useMemo(() => {
+    const c = user?.profile?.class_level;
+    return c && typeof c === 'object' ? String(c.id) : c ? String(c) : '';
+  }, [user]);
+
   useEffect(() => { setSaisie(q); }, [q]);
 
   // Saisie : la recherche part 300 ms après la dernière touche.
@@ -122,107 +87,53 @@ const OngletDecouvrir: React.FC = () => {
     return () => window.clearTimeout(id);
   }, [saisie, q, params, setParams]);
 
+  useEffect(() => { setPage(1); setResultats(null); }, [q, niveau]);
   useEffect(() => {
-    if (recherche || decouvrir) return;
-    communauteApi.decouvrir().then(setDecouvrir).catch(() => setErreur(true));
-  }, [recherche, decouvrir]);
-
-  useEffect(() => { setPage(1); setResultats(null); }, [q, role, niveau]);
-  useEffect(() => {
-    if (!recherche) return;
     let vivant = true;
-    communauteApi.membres({ q: q || undefined, role: role || undefined, niveau: niveau || undefined, page })
+    // Une recherche par nom cherche dans tous les niveaux (on cherche quelqu'un qu'on connaît).
+    communauteApi.membres({ q: q || undefined, role: 'eleve', niveau: (!q && niveau) || undefined, page })
       .then((r) => { if (vivant) setResultats((prev) => (page > 1 && prev ? { ...r, results: [...prev.results, ...r.results] } : r)); })
       .catch(() => { if (vivant) setErreur(true); });
     return () => { vivant = false; };
-  }, [recherche, q, role, niveau, page]);
-
-  const filtrer = (patch: Record<string, string>) => {
-    const next = new URLSearchParams(params);
-    Object.entries(patch).forEach(([k, v]) => { if (v) next.set(k, v); else next.delete(k); });
-    setParams(next, { replace: false });
-  };
-
-  const niveauEleve = useMemo(() => {
-    const c = user?.profile?.class_level;
-    return c && typeof c === 'object' ? String(c.id) : c ? String(c) : '';
-  }, [user]);
-  const profs = useMemo(() => {
-    const classe = new Set((decouvrir?.classe ?? []).map((m) => m.id));
-    return (decouvrir?.profs ?? []).filter((m) => !classe.has(m.id));
-  }, [decouvrir]);
+  }, [q, niveau, page]);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2 rounded-xl bg-[#f2f1ee] pe-1 ps-3.5 transition-colors focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/25">
-          <Search className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden />
-          <input value={saisie} onChange={(e) => setSaisie(e.target.value)} placeholder={t('Chercher un membre par son nom ou son pseudo')}
-            aria-label={t('Chercher un membre')} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-faint" />
-          {saisie && (
-            <button type="button" onClick={() => setSaisie('')} aria-label={t('Effacer')}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:text-ink">
-              <X className="h-4 w-4" aria-hidden />
-            </button>
-          )}
-        </label>
-        <QuietMenu<string> label="Afficher" value={role} onChange={(v) => filtrer({ role: v })} options={[
-          { value: '', label: t('Tous') },
-          { value: 'eleve', label: t('Élèves') },
-          { value: 'prof', label: t('Professeurs') },
-        ]} />
-        <QuietMenu<string> label="Niveau" value={niveau} onChange={(v) => filtrer({ niveau: v })} options={[
-          { value: '', label: t('Tous les niveaux') },
-          ...niveaux.map((n) => ({ value: n.id, label: n.name })),
-        ]} />
-      </div>
+      <label className="flex h-11 max-w-xl items-center gap-2 rounded-xl bg-[#f2f1ee] pe-1 ps-3.5 transition-colors focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/25">
+        <Search className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden />
+        <input value={saisie} onChange={(e) => setSaisie(e.target.value)} placeholder={t('Chercher un élève par son nom ou son pseudo')}
+          aria-label={t('Chercher un élève')} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-faint" />
+        {saisie && (
+          <button type="button" onClick={() => setSaisie('')} aria-label={t('Effacer')}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:text-ink">
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        )}
+      </label>
 
       {erreur && <p role="alert" className="mt-6 text-[14px] text-ink-soft">{t('La page n’a pas pu se charger. Vérifie ta connexion.')}</p>}
 
-      {recherche ? (
-        <div className="mt-8">
-          <button type="button" onClick={() => { setSaisie(''); setParams(new URLSearchParams(), { replace: false }); }}
-            className="mb-5 inline-flex min-h-10 items-center text-[14px] font-medium text-ink-faint hover:text-ink">
-            {t('‹ Découvrir')}
-          </button>
-          {resultats === null ? <VisagesSkeleton /> : resultats.results.length === 0 ? (
-            <Vide>{t('Aucun membre trouvé')}</Vide>
-          ) : (
-            <>
-              <div className={GRILLE}>{resultats.results.map((m) => <CarteMembre key={m.id} membre={m} />)}</div>
-              {resultats.suite && (
-                <div className="mt-8 flex justify-center">
-                  <button type="button" onClick={() => setPage((p) => p + 1)}
-                    className="inline-flex min-h-10 items-center rounded-xl px-4 text-[14px] font-semibold text-ink-soft transition-colors hover:bg-[#f2f1ee] hover:text-ink">
-                    {t('Voir plus')}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      ) : decouvrir === null ? <div className="mt-10"><VisagesSkeleton /></div> : (
-        <div className="mt-9 flex flex-col gap-12">
-          {decouvrir.classe.length > 0 && <Visages titre="Ta classe" membres={decouvrir.classe} />}
-          {/* Son professeur est déjà dans « Ta classe » : une seule fois par page. */}
-          {profs.length > 0 && <Visages titre="Professeurs" membres={profs} onVoirTout={() => filtrer({ role: 'prof' })} />}
-          {decouvrir.niveau.length > 0 && (
-            <Visages titre="Élèves de ton niveau" membres={decouvrir.niveau}
-              onVoirTout={niveauEleve ? () => filtrer({ role: 'eleve', niveau: niveauEleve }) : undefined} />
-          )}
-          {(decouvrir.utiles.length > 0 || decouvrir.series.length > 0) && (
-            <div className="grid grid-cols-1 gap-x-12 gap-y-10 border-t border-line pt-10 md:grid-cols-2">
-              {decouvrir.utiles.length > 0 && (
-                <Classement titre={<>{t('Les plus utiles')} <span className="font-sans text-[13px] font-medium tracking-normal text-ink-faint">{t('30 jours')}</span></>}
-                  lignes={decouvrir.utiles} unite={(n) => (n > 1 ? t('{n} « utile »', { n }) : t('1 « utile »'))} />
-              )}
-              {decouvrir.series.length > 0 && (
-                <Classement titre={t('Meilleures séries du défi')} lignes={decouvrir.series} unite={(n) => t('{n} jours', { n })} />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      <div className="mt-9">
+        <Section title={niveau && !q ? t('Élèves de ton niveau') : t('Élèves')}>
+          <div className="mt-2">
+            {resultats === null ? <VisagesSkeleton /> : resultats.results.length === 0 ? (
+              <Vide>{q ? t('Aucun élève trouvé') : t('Pas encore d’autre élève de ton niveau.')}</Vide>
+            ) : (
+              <>
+                <div className={GRILLE}>{resultats.results.map((m) => <CarteMembre key={m.id} membre={m} />)}</div>
+                {resultats.suite && (
+                  <div className="mt-8 flex justify-center">
+                    <button type="button" onClick={() => setPage((p) => p + 1)}
+                      className="inline-flex min-h-10 items-center rounded-xl px-4 text-[14px] font-semibold text-ink-soft transition-colors hover:bg-[#f2f1ee] hover:text-ink">
+                      {t('Voir plus')}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </Section>
+      </div>
     </>
   );
 };
@@ -285,7 +196,7 @@ const OngletFil: React.FC<{ username: string; versDecouvrir: () => void }> = ({ 
     return (
       <Vide>
         {t('Tu ne suis personne pour l’instant')}
-        <button type="button" onClick={versDecouvrir} className="mt-3 block w-full text-[14px] font-semibold text-brand-hover hover:underline">{t('Découvrir des membres')}</button>
+        <button type="button" onClick={versDecouvrir} className="mt-3 block w-full text-[14px] font-semibold text-brand-hover hover:underline">{t('Voir les élèves de ton niveau')}</button>
       </Vide>
     );
   }
@@ -394,12 +305,13 @@ export const Membres: React.FC = () => {
     setParams(next);
   };
   const options = useMemo(() => [
-    { key: 'decouvrir' as const, label: 'Découvrir' },
+    { key: 'decouvrir' as const, label: 'Élèves de ton niveau' },
     { key: 'abonnements' as const, label: 'Mon fil' },
     { key: 'abonnes' as const, label: 'Abonnés', count: nbDemandes || undefined },
+    { key: 'defis' as const, label: 'Défis' },
   ], [nbDemandes]);
 
-  const seo = <SEO title={`${t('Membres')} – Fidni`} description={t('Les membres de Fidni : professeurs et élèves.')} noindex />;
+  const seo = <SEO title={`${t('Membres')} – Fidni`} description={t('Les élèves de Fidni.')} noindex />;
   if (isLoading) return <Page>{seo}<CardsSkeleton n={3} /></Page>;
   if (!isAuthenticated || !user) {
     return (
@@ -421,6 +333,7 @@ export const Membres: React.FC = () => {
       {onglet === 'decouvrir' && <OngletDecouvrir />}
       {onglet === 'abonnements' && <OngletFil username={user.username} versDecouvrir={() => choisir('decouvrir')} />}
       {onglet === 'abonnes' && <OngletAbonnes username={user.username} onDemandes={setNbDemandes} />}
+      {onglet === 'defis' && <OngletDefis />}
     </Page>
   );
 };

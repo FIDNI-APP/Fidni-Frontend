@@ -26,7 +26,7 @@
 import { effetResultat } from '@/lib/effetsBoutons';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { carteRenvois, encadrerReponse, useFormulesLarges, useRenvois } from '@/lib/solutionsLisibles';
-import { Check, RotateCcw, Eye, EyeOff, Flag, CheckCheck, Contrast, ChevronDown, Lightbulb } from 'lucide-react';
+import { Check, RotateCcw, Eye, EyeOff, Flag, CheckCheck, Contrast, ChevronDown, Lightbulb, Send } from 'lucide-react';
 import TipTapRenderer from '@/components/editor/TipTapRenderer';
 import type { ContentBlock, AssessmentStatus } from '@/types/content';
 import type { ExerciseBlock, SubQuestionBlock, FlexibleExerciseStructure } from '../editor/FlexibleExerciseEditor';
@@ -116,6 +116,22 @@ const ReportQuestionButton: React.FC<{ onClick: () => void; group: 'q' | 'sq' }>
     <Flag className="w-3.5 h-3.5" />
   </button>
 );
+
+// Envoyer une question précise à un ami (messagerie, 04/12/2026) : à côté du drapeau, au survol. La page du
+// contenu fournit l'action (EnvoyerQuestionContext) ; sans elle (visiteur, épreuve, messagerie fermée), rien.
+export const EnvoyerQuestionContext = createContext<((path: string) => void) | null>(null);
+const EnvoyerQuestionBouton: React.FC<{ path: string; group: 'q' | 'sq' }> = ({ path, group }) => {
+  const envoyer = useContext(EnvoyerQuestionContext);
+  if (!envoyer) return null;
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); envoyer(path); }}
+      title={t('Envoyer cette question à un ami')} aria-label={t('Envoyer cette question à un ami')}
+      className={`shrink-0 p-1 rounded-md text-ink-faint hover:text-brand hover:bg-brand-soft transition-opacity opacity-0 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 ${
+        group === 'q' ? 'group-hover/q:opacity-100' : 'group-hover/sq:opacity-100'}`}>
+      <Send className="w-3.5 h-3.5" />
+    </button>
+  );
+};
 
 // =====================
 // CONTENT RENDERER
@@ -651,6 +667,7 @@ const SubQuestionRenderer: React.FC<SubQuestionRendererProps> = ({
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-1">
           <div className="flex-1 min-w-0"><RenderContent content={subQuestion.content} className="prose-sm" /></div>
+          <EnvoyerQuestionBouton group="sq" path={path} />
           {onReport && <ReportQuestionButton group="sq" onClick={() => onReport(path)} />}
         </div>
         <QuestionActions
@@ -723,6 +740,7 @@ const QuestionRenderer: React.FC<QuestionRendererProps> = ({
           <RenderContent content={block.content} />
         </div>
         {/* Question à sous-questions : chaque sous-question a son propre drapeau. */}
+        {!hasSubQuestions && <EnvoyerQuestionBouton group="q" path={path} />}
         {onReport && <ReportQuestionButton group="q" onClick={() => onReport(path)} />}
       </div>
       {/* Points + actions — only when no sub-questions */}
@@ -798,6 +816,7 @@ const ReadingQuestion: React.FC<QuestionRendererProps> = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-1">
             <div className="min-w-0 flex-1"><RenderContent content={block.content} /></div>
+            {subs.length === 0 && <EnvoyerQuestionBouton group="q" path={path} />}
             {onReport && <ReportQuestionButton group="q" onClick={() => onReport(path)} />}
           </div>
           {subs.length === 0 && <ReadingQuestionBody path={path} points={block.points} difficulty={block.meta?.difficulty} hint={block.hint} solution={block.solution} {...common} />}
@@ -812,6 +831,7 @@ const ReadingQuestion: React.FC<QuestionRendererProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start gap-1">
                         <div className="min-w-0 flex-1"><RenderContent content={sq.content} /></div>
+                        <EnvoyerQuestionBouton group="sq" path={sqPath} />
                         {onReport && <ReportQuestionButton group="sq" onClick={() => onReport(sqPath)} />}
                       </div>
                       <ReadingQuestionBody path={sqPath} points={sq.points} difficulty={sq.meta?.difficulty ?? block.meta?.difficulty} hint={sq.hint} solution={sq.solution} {...common} />
@@ -898,6 +918,7 @@ const SheetLine: React.FC<{
         {/* Marge : tout est aligné à droite (barème de largeur fixe, puis solution, indication) : les pastilles
             restent l'une sous l'autre d'une question à l'autre ; la difficulté passe devant. */}
         <div className="col-start-2 row-start-2 flex items-center justify-end gap-0.5 sm:col-start-3 sm:row-start-1 sm:pt-[3px]">
+          <EnvoyerQuestionBouton group="q" path={path} />
           {report && <ReportQuestionButton group="q" onClick={report} />}
           {!locked && <QuestionDifficultyTag difficulty={difficulty} className="me-1" />}
           {MarkIcon && (

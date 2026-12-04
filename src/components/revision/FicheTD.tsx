@@ -256,7 +256,7 @@ export const FichePanel: React.FC<{ fiche: FicheTD; context: FicheContext }> = (
     <div ref={panelRef} role={sheet ? 'dialog' : 'region'} aria-label={t('Série d’exercices en cours')} aria-modal={sheet || undefined}
       className={sheet
         ? 'fixed inset-x-0 bottom-[var(--fd-tabbar-h,0px)] z-[45] flex max-h-[min(78dvh,600px)] flex-col overflow-hidden rounded-t-2xl border-t border-line bg-white shadow-[0_-12px_40px_rgba(20,18,16,.18)] print:hidden'
-        : 'fixed bottom-5 end-5 z-[45] flex max-h-[min(70vh,640px)] w-[340px] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_12px_40px_rgba(20,18,16,.18)] print:hidden'}>
+        : 'fixed bottom-5 end-[calc(var(--fd-chat-w,0px)+20px)] z-[45] flex max-h-[min(70vh,640px)] w-[340px] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_12px_40px_rgba(20,18,16,.18)] print:hidden'}>
       {sheet && <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[#dcd8d0]" />}
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3">
         <ClipboardList className="h-4 w-4 text-brand" aria-hidden />
@@ -397,7 +397,7 @@ export const FicheButton: React.FC<{ fiche: FicheTD }> = ({ fiche }) => {
     <div aria-hidden className="h-16 md:hidden" />
     <button type="button" onClick={() => fiche.setOpen(true)} data-tour="liste-fiche"
       aria-label={n ? (n > 1 ? t('Ma série d’exercices : {n} contenus', { n }) : t('Ma série d’exercices : {n} contenu', { n })) : t('Créer une série d’exercices')}
-      className="fixed bottom-[calc(var(--fd-tabbar-h,0px)+12px)] end-3 z-[45] inline-flex min-h-12 items-center gap-2 rounded-full bg-brand ps-2 pe-4 text-white shadow-[0_10px_28px_rgba(26,122,74,.38)] transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.97] print:hidden md:bottom-6 md:end-6 md:gap-2.5 md:ps-4 md:pe-5 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:bg-brand-hover">
+      className="fixed bottom-[calc(var(--fd-tabbar-h,0px)+12px)] end-[calc(var(--fd-chat-w,0px)+12px)] z-[45] inline-flex min-h-12 items-center gap-2 rounded-full bg-brand ps-2 pe-4 text-white shadow-[0_10px_28px_rgba(26,122,74,.38)] transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.97] print:hidden md:bottom-6 md:end-[calc(var(--fd-chat-w,0px)+24px)] md:gap-2.5 md:ps-4 md:pe-5 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:bg-brand-hover">
       <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
         <ClipboardList className="h-[18px] w-[18px]" aria-hidden />
         {n > 0 && (

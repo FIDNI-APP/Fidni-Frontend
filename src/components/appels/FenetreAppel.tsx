@@ -162,7 +162,7 @@ const Reduite: React.FC<{ a: AppelActif }> = ({ a }) => {
   const m = useMessagerieFacultative()!;
   // Le son des autres continue : les lecteurs restent montés, invisibles.
   return (
-    <div className="fd-fixe fixed bottom-[calc(76px+env(safe-area-inset-bottom))] end-3 z-[70] flex items-center gap-2 rounded-2xl bg-[#171614] p-1.5 ps-3 text-white shadow-[0_12px_32px_rgba(0,0,0,.28)] lg:bottom-5 lg:end-5">
+    <div className="fd-fixe fixed bottom-[calc(76px+env(safe-area-inset-bottom))] end-[calc(var(--fd-chat-w,0px)+12px)] z-[70] flex items-center gap-2 rounded-2xl bg-[#171614] p-1.5 ps-3 text-white shadow-[0_12px_32px_rgba(0,0,0,.28)] lg:bottom-5 lg:end-5">
       {a.pairs.map((p) => <AudioCache key={p.id} flux={p.flux} />)}
       <span className="relative flex h-2.5 w-2.5" aria-hidden>
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#3fb27f] opacity-60 motion-reduce:animate-none" />

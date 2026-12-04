@@ -6,7 +6,7 @@ import {
   User as UserIcon, Bookmark as BookmarkIcon, Settings, LogOut, LogIn,
   X, PanelLeftClose, PanelLeftOpen, ChevronsUpDown, ChevronDown,
   Brain, TrendingUp, Gauge, Landmark, CalendarCheck, UserPlus,
-  FileText, FilePlus2, Moon, Sun, MessagesSquare, MessageSquareText, MessageCircle, Flame, Check, Users, Lightbulb,
+  FileText, FilePlus2, Moon, Sun, MessagesSquare, MessageSquareText, Flame, Check, Users, Lightbulb,
 } from 'lucide-react';
 import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
 import { RESSORT_FEUILLE, SORTIE_FEUILLE, useGlisserPourFermer } from '@/components/ui/glisserPourFermer';
@@ -19,7 +19,7 @@ import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
 import { useBreadcrumb } from '@/contexts/BreadcrumbContext';
 import { useOpenSignup } from '@/components/auth/SignupPrompt';
 import { getClassLevels } from '@/lib/api';
-import { MEMBRES_OUVERT, MESSAGERIE_ACTIVE, canCreateContent, canSeeParcours, isModerator, isTeacherOrAdmin } from '@/lib/features';
+import { MEMBRES_OUVERT, canCreateContent, canSeeParcours, isModerator, isTeacherOrAdmin } from '@/lib/features';
 import type { User } from '@/types';
 import { useQuizNouveau } from '@/components/skilliq/annonce';
 import { sectionHome, useHasClassroom, useDiscussionCount, useDefiMenu } from './nav';
@@ -102,7 +102,7 @@ const COMMUNITY_GROUP: NavGroup = {
     { to: '/discussions', label: 'Forum', icon: MessagesSquare, match: ['/discussions'], compteur: true, vue: 'forum' },
     { to: '/discussions?vue=commentaires', label: 'Commentaires', icon: MessageSquareText, match: ['/discussions'], vue: 'commentaires' },
     ...(MEMBRES_OUVERT ? [{ to: '/membres', label: 'Membres', icon: Users, match: ['/membres'], membres: true }] : []),
-    ...(MESSAGERIE_ACTIVE ? [{ to: '/messages', label: 'Messages', icon: MessageCircle, match: ['/messages'], membres: true, nonLus: true }] : []),
+    // Messages : plus dans le menu (04/12/2026, Natsu) ; le chat est sur le bord droit de chaque page (ChatDock).
   ],
 };
 

@@ -23,21 +23,25 @@ export function hasParcoursAccess(user: { is_superuser?: boolean; is_staff?: boo
 }
 
 /**
- * Messagerie, appels, visio et travail à plusieurs (13/11/2026) : en développement SEULEMENT (Natsu : le site a deux mois,
- * pas trop de fonctionnalités d'un coup ; on la sortira une fois finie et étudiée). Le serveur est en ligne, mais le
- * site en production n'en montre rien et n'ouvre aucune connexion temps réel. Visible seulement sur localhost (`npm run dev`)
- * (pas d'import.meta.env.DEV : l'obfuscation le casse, voir lib/usage.ts). Le jour de la sortie : true, puis
- * security-headers.conf (camera/microphone=(self)) — voir le commentaire là-bas.
+ * Messagerie (chat, photos, notes vocales) et appels : ABANDONNÉS le 04/12/2026 (Natsu : « pas besoin de messagerie
+ * réelle ni d'appels vidéo, WhatsApp et Instagram font mieux »). Le code reste en sommeil : rien n'est montré ni ouvert,
+ * nulle part (ni localhost ni test.fidni.fr). Ce qui reste entre amis : AMIS_ACTIF ci-dessous.
  */
-export const MESSAGERIE_ACTIVE: boolean = typeof window !== 'undefined'
-  && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+export const MESSAGERIE_ACTIVE = false as boolean;
 
 /**
- * Page Membres (/membres : chercher des membres, fil des abonnements) : fermée depuis le 09/11/2026 ; elle revient avec
- * la messagerie (même interrupteur). Fermée, elle sort du menu et son adresse mène aux discussions
- * (pages/communaute/MembresFerme).
+ * Entre amis, sans messagerie (04/12/2026) : « Envoyer à un ami » (un contenu ou une question), « Défier des amis »
+ * (défi du jour, quiz d'un chapitre ; Membres › Défis) et « Avec des amis » sur un sujet (salle de travail), entre
+ * abonnés mutuels, annoncés par la cloche (backend apps/messagerie/amis.py).
  */
-export const MEMBRES_OUVERT: boolean = MESSAGERIE_ACTIVE;
+export const AMIS_ACTIF = true as boolean;
+
+/**
+ * Page Membres (/membres : élèves de son niveau, recherche, fil des abonnements, abonnés, défis) : fermée du 09/11 au
+ * 04/12/2026, rouverte avec les gestes entre amis (Natsu : sans elle, personne ne peut se trouver ni s'abonner).
+ * Fermée, elle sort du menu et son adresse mène aux discussions (pages/communaute/MembresFerme).
+ */
+export const MEMBRES_OUVERT: boolean = AMIS_ACTIF;
 
 /** Administrateur ou modérateur : peut modifier ou supprimer tout contenu publié par les membres
  *  (le serveur l'autorise pour le staff : config/permissions.py, IsAuthorOrStaffOrReadOnly). */

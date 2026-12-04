@@ -19,7 +19,7 @@ import { t, dateLocale } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
 /** Notifications de la communauté (abonnements, badges) : pas d'extrait de message à citer. */
-const COMMUNAUTE = new Set(['abonne', 'demande', 'accepte', 'badge']);
+const COMMUNAUTE = new Set(['abonne', 'demande', 'accepte', 'badge', 'envoi', 'defi_ami', 'releve', 'salle']);
 /** « 10 exercices » (palier d'un badge, en français du serveur) : le nombre, puis l'unité traduite. */
 const badgeExtrait = (excerpt: string) => {
   const m = /^(\d+)\s+(.+)$/.exec(excerpt);
@@ -38,7 +38,10 @@ interface Notif {
    *  une discussion qu'il suit), « mention » (@pseudo). Communauté (09/11/2026) : « abonne » (nouvel abonné),
    *  « demande » (demande d'abonnement), « accepte » (sa demande acceptée), « badge » (palier gagné). */
   kind: 'comment' | 'reply' | 'report' | 'quiz' | 'copie' | 'discussion' | 'reponse' | 'mention'
-    | 'abonne' | 'demande' | 'accepte' | 'badge';
+    | 'abonne' | 'demande' | 'accepte' | 'badge'
+    // Entre amis (04/12/2026, backend apps/messagerie/amis.py) : un contenu ou une question envoyé, un défi lancé, un
+    // défi commun relevé, une invitation à faire un sujet ensemble.
+    | 'envoi' | 'defi_ami' | 'releve' | 'salle';
   title: string;
   url: string;
   excerpt: string;
@@ -99,6 +102,19 @@ function Message({ n }: { n: Notif }) {
     return <>{who} {t('a accepté ta demande d’abonnement')}</>;
   }
   const what = <span className="font-semibold text-ink">« {n.title} »</span>;
+  if (n.kind === 'envoi') {
+    // « Question 2. a) » (excerpt, en français comme les contenus) quand c'est une question précise.
+    return <>{who} {t('t’envoie')} {what}{n.excerpt ? ` · ${n.excerpt}` : ''}</>;
+  }
+  if (n.kind === 'defi_ami') {
+    return <>{who} {t('te lance un défi :')} {what}</>;
+  }
+  if (n.kind === 'releve') {
+    return <>{who} {t('a relevé le défi')} {what}</>;
+  }
+  if (n.kind === 'salle') {
+    return <>{who} {t('t’invite à faire ensemble')} {what}</>;
+  }
   if (n.kind === 'reply') {
     return <>{who} {n.count > 1 ? t('t’a répondu {n} fois', { n: n.count }) : t('a répondu à ton commentaire')} {t('sur')} {what}</>;
   }
@@ -261,6 +277,14 @@ export const NotificationBell: React.FC = () => {
                             <span className="font-semibold text-brand-hover">{t('Voir la demande')} ›</span>
                           ) : n.kind === 'abonne' || n.kind === 'accepte' ? (
                             <span className="font-semibold text-brand-hover">{t('Voir le profil')} ›</span>
+                          ) : n.kind === 'envoi' ? (
+                            <span className="font-semibold text-brand-hover">{t('Ouvrir')} ›</span>
+                          ) : n.kind === 'defi_ami' ? (
+                            <span className="font-semibold text-brand-hover">{t('Relever le défi')} ›</span>
+                          ) : n.kind === 'releve' ? (
+                            <span className="font-semibold text-brand-hover">{t('Voir les résultats')} ›</span>
+                          ) : n.kind === 'salle' ? (
+                            <span className="font-semibold text-brand-hover">{t('Rejoindre')} ›</span>
                           ) : (
                             <span className="inline-flex items-center gap-0.5 font-semibold text-brand-hover">
                               <CornerDownRight className="h-3.5 w-3.5" /> {t('Répondre')}
