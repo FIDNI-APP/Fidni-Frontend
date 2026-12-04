@@ -1,9 +1,9 @@
 // Feuille A4 à exporter en PDF : exercices et examens façon sujet de maths, leçons et cahiers de
 // cours façon polycopié. Ce n'est pas une impression de la page du site : la mise en page est
 // propre au papier (en-tête Fidni, numérotation, barème, corrigé optionnel, pied de page paginé).
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Download, Loader2, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, Download, Loader2, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getRevisionList } from '@/lib/api';
 import { getNotebookById } from '@/lib/api/notebookApi';
@@ -92,7 +92,18 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
   // Visiteur : il voit un aperçu de la feuille (exercice, examen, leçon), mais télécharger demande un compte.
   const guest = !authLoading && !user;
   const userKey = user ? String(user.id) : 'guest';
-  const [showCustomize, setShowCustomize] = useState(false);
+  // Réglages à droite de la feuille (04/12/2026, Natsu) : ouverts d'office sur grand écran, ils ne cachent rien.
+  const [showCustomize, setShowCustomize] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1180);
+  // Hauteur de la barre collante : le panneau de droite reste visible juste dessous.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(140);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(() => setBarH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const [overrides, setOverrides] = useState<Partial<PaperCustom>>(() => loadPrefs(userKey));
   const [withNotes, setWithNotes] = useState(true);
   const [layout, setLayout] = useState<SheetLayout | null>(null);
@@ -379,7 +390,7 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
       {/* Aperçu à imprimer : doublon de la page du contenu, pas à indexer. */}
       <SEO title={`${paperTitle} – PDF | Fidni`} noindex />
       {/* Barre d'outils (écran seulement) */}
-      <div className="fp-toolbar">
+      <div className="fp-toolbar" ref={barRef}>
         <div className="fp-toolbar-inner">
           <button className="fp-back fp-return" onClick={goBack} aria-label="Retour">
             <ArrowLeft className="w-4 h-4" /> <span>Retour</span>
@@ -427,8 +438,15 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
         </p>
       </div>
 
-      {showCustomize && (
+      <div className={`fp-work ${showCustomize && !guest ? 'has-panel' : ''}`} style={{ '--fp-bar': `${barH}px` } as React.CSSProperties}>
+      {showCustomize && !guest && (
         <section className="fp-panel" aria-label="Personnaliser la feuille">
+          <div className="fp-panel-head">
+            <strong>Mise en page et en-tête</strong>
+            <button type="button" className="fp-panel-close" onClick={() => setShowCustomize(false)} aria-label="Fermer les réglages" title="Fermer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
           <div className="fp-panel-layout">
             <LayoutPicker entete={custom.entete} bord={custom.bord}
               onEntete={(e) => setCustom({ entete: e === 'aucun' ? 'fidni' : e })} onBord={(b) => setCustom({ bord: b })} />
@@ -482,9 +500,10 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
       )}
 
       {/* La feuille, en vraies pages : l'impression reprend ces pages telles quelles. */}
-      <div className={guest ? 'fp-teaser' : undefined}>
+      <div className={guest ? 'fp-teaser fp-sheet' : 'fp-sheet'}>
         <PagedSheet blocks={blocks} version={blocksVersion} density={fitOnePage ? 'fit' : 0} bord={custom.bord}
           footer={paperTitle ? `Fidni · ${paperTitle}` : 'Fidni'} onLayout={setLayout} />
+      </div>
       </div>
       {guest && (
         <>
@@ -535,6 +554,19 @@ const styles = () => `
 
   .fp-panel { box-sizing: border-box; width: 210mm; max-width: 100%; margin: -12px auto 20px; padding: 16px 18px;
     background: #fff; border: 1px solid #e7e3dc; border-radius: 14px; font-family: var(--fd-sans); }
+  .fp-panel-head { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 12px; }
+  .fp-panel-head strong { font-size: 14px; color: #1a1a1a; }
+  .fp-panel-close { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; color: #6b6862; }
+  .fp-panel-close:hover { background: #f2f1ee; color: #1a1a1a; }
+  @media screen and (min-width: 1180px) {
+    .fp-work.has-panel { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 24px; align-items: start;
+      max-width: calc(210mm + 420px); margin: 0 auto; }
+    .fp-work.has-panel .fp-sheet { grid-column: 1; grid-row: 1; min-width: 0; }
+    .fp-work.has-panel .fp-panel { grid-column: 2; grid-row: 1; width: auto; margin: 0; position: sticky;
+      top: calc(var(--fp-bar, 140px) + 12px); max-height: calc(100vh - var(--fp-bar, 140px) - 72px); overflow-y: auto; }
+    .fp-work.has-panel .fp-panel-grid { grid-template-columns: 1fr; }
+    .fp-work.has-panel .fp-reset { margin-left: 0; }
+  }
   .fp-panel-layout { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #e7e3dc; }
   .fp-panel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
   @media (max-width: 640px) { .fp-panel-grid { grid-template-columns: 1fr; } }
@@ -568,6 +600,7 @@ const styles = () => `
     .fp-guest-print { display: block; text-align: center; margin-top: 40mm; font-size: 14pt; }
     .fp-desk { background: none; padding: 0; min-height: 0; }
     .fp-hint { display: none; }
+    .fp-work { display: block !important; }
   }
 `;
 

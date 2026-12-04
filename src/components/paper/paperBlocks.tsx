@@ -334,19 +334,19 @@ export const sheetHeaderBlocks = (h: SheetHeader): SheetBlock[] => {
     blocks.push({ key: 'top', node: (
       <div className="fp-tab">
         <div><Cell label="Établissement" value={custom.school} /><Cell label="Professeur" value={custom.teacher} /></div>
-        <div className="fp-tab-mid"><strong>{data.kindLabel}</strong>{subtitle && <small>{subtitle}</small>}</div>
+        <div className="fp-tab-mid"><strong>{data.kindLabel}</strong>{subtitle && <small>{subtitle}</small>}<span className="fp-site">fidni.fr</span></div>
         <div><Cell label="Classe" value={custom.className} /><Cell label="Année scolaire" value={custom.schoolYear} /></div>
       </div>
     ) });
   } else if (modele === 'sobre') {
-    if (hasInfo) {
-      blocks.push({ key: 'top', node: (
-        <div className="fp-sobre">
-          <div>{custom.school && <p>{custom.school}</p>}{custom.teacher && <p>{custom.teacher}</p>}</div>
-          <div className="fp-info-right">{custom.className && <p>{custom.className}</p>}{custom.schoolYear && <p>{custom.schoolYear}</p>}</div>
-        </div>
-      ) });
-    }
+    // Toujours une ligne en haut : établissement à gauche ; classe, année et « fidni.fr » à droite (04/12/2026, Natsu :
+    // la mention du site sur toutes les mises en page).
+    blocks.push({ key: 'top', node: (
+      <div className="fp-sobre">
+        <div>{custom.school && <p>{custom.school}</p>}{custom.teacher && <p>{custom.teacher}</p>}</div>
+        <div className="fp-info-right">{custom.className && <p>{custom.className}</p>}{custom.schoolYear && <p>{custom.schoolYear}</p>}<p className="fp-site">fidni.fr</p></div>
+      </div>
+    ) });
   } else {
     blocks.push({ key: 'top', node: (
       <header className="fp-top">

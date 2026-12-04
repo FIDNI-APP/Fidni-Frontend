@@ -78,6 +78,8 @@ export const SHEET_CONTENT_CSS = `
   .fp-tab-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .fp-tab-mid strong { font-size: ${f(1.045)}; font-weight: 700; line-height: 1.25; }
   .fp-tab-mid small { display: block; margin-top: 1pt; color: #6b6862; }
+  .fp-site { display: block; font-family: 'DM Sans', system-ui, sans-serif; font-size: 7.5pt; font-weight: 600; letter-spacing: .02em; color: #9a6e1c; }
+  .fp-tab-mid .fp-site { margin-top: 1.5pt; }
   .fp-title-tableau { margin-top: ${s(10)}; }
   /* En-tête « Sobre » : sans logo, une ligne fine sous le titre. */
   .fp-sobre { display: flex; justify-content: space-between; gap: 16pt; font-size: ${f(0.864)}; line-height: 1.4; color: #33302b; }
