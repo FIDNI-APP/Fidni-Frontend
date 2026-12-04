@@ -4,8 +4,10 @@
  *
  *   1. Le contenu : type, titre, niveau, chapitre (matière et sous-domaine déduits du chapitre), difficulté ;
  *      établissement d'origine et théorèmes dans « Plus d'options ».
- *   2. Écrire : une carte par question (énoncé ; indication, solution, barème, sous-questions d'un clic),
- *      ou des parties pour une leçon ; aperçu à côté sur ordinateur.
+ *   2. Écrire (refonte du 04/12/2026) : la feuille au centre, on écrit dessus ; un clic sur un élément l'ouvre dans
+ *      le panneau de droite (barème, difficulté, théorèmes, indication, solution, déplacer, supprimer) ; le « + » de
+ *      la marge et la barre « Ajouter » insèrent juste après l'élément choisi ; « Plein écran » = tout le document.
+ *      (L'ancienne « vue formulaire » est supprimée : il fallait trop descendre pour retrouver une question.)
  *   3. Vérifier et publier : récapitulatif, points à revoir (formules, solutions manquantes), aperçu complet.
  *
  * Un contenu nouveau est gardé en brouillon dans ce navigateur au fil de l'écriture (repris au retour).
@@ -15,11 +17,11 @@
  * Pendant l'écriture : le panneau MiniMath à droite (administrateurs) et la mise en page de la feuille (en-tête,
  * bordure), la même que celle de la feuille PDF.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, Eye, FileJson, FileText, GraduationCap, Heading, LayoutList, Loader2, Plus,
-  LayoutTemplate, Search, Text, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, CornerDownRight, FileJson, FileText, GraduationCap, Heading, ListPlus, Loader2, Plus,
+  LayoutTemplate, Maximize2, Minimize2, Search, Text, X,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api/apiClient';
@@ -29,21 +31,27 @@ import {
 } from '@/lib/api/contentWriteApi';
 import type { ExerciseBlock, FlexibleExerciseStructure } from '@/components/content/editor/FlexibleExerciseEditor';
 import type { FlexibleLessonStructure, SectionBlock } from '@/components/content/editor/FlexibleLessonEditor';
-import { QuestionsEditor, newQuestion, newSection } from '@/components/content/wizard/QuestionsEditor';
-import { LessonSectionsEditor, newLessonSection } from '@/components/content/wizard/LessonSectionsEditor';
+import { newQuestion, newSection } from '@/components/content/wizard/QuestionsEditor';
+import { newLessonSection } from '@/components/content/wizard/LessonSectionsEditor';
 import ExerciseRenderer from '@/components/content/viewer/ExerciseRenderer';
 import { LessonReader } from '@/components/content/viewer/LessonReader';
 import { ReadingStyles } from '@/components/content/viewer/ReadingStyles';
 import { SchoolPicker, type SchoolValue } from '@/components/common/SchoolPicker';
 import { JsonImportModal } from '@/components/common/JsonImportModal';
 import { SharedToolbarProvider, SharedToolbarSlot } from '@/components/editor/SharedToolbar';
+import { PleinEcranDocument } from '@/components/editor/pleinEcranDocument';
+import { useRailReplie } from '@/components/layout/railReplie';
+import EditionPanel from '@/components/paper/EditionPanel';
+import { inserer, insererLecon, type Ajout, type Selection } from '@/components/paper/edition';
 import { checkStructureMath } from '@/lib/mathCheck';
 import SheetEditor from '@/components/paper/SheetEditor';
 import { documentToPrefill, type ContentPrefill } from '@/pages/documents/publishDraft';
 import { loadSerie, nextInSerie, stopSerie } from '@/pages/documents/serie';
 import type { ClassLevelModel, SubjectModel } from '@/types';
-import { canCreateContent } from '@/lib/features';
+import { canCreateContent, canUseMiniMath } from '@/lib/features';
 import { MiniMathDock, useMiniMathDockOpen } from '@/components/editor/minimath/MiniMathDock';
+import { miniMathDock } from '@/components/editor/minimath/dock';
+
 import { LayoutPicker } from '@/components/paper/sheetLayouts';
 import { useSheetLayoutPrefs } from '@/components/paper/paperPrefs';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
@@ -144,18 +152,53 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
     };
   });
   const patch = (p: Partial<Draft>) => setD((prev) => ({ ...prev, ...p }));
+  const dRef = useRef(d);
+  dRef.current = d;
+  /** Ajoute après `apres` (le « + » de la marge, le panneau, la barre) ; le curseur va dans le nouvel élément. */
+  const insererIci = useCallback((apres: Selection, quoi: Ajout | 'partie' | 'sous-partie', debut = false) => {
+    const cur = dRef.current;
+    if (cur.type === 'lesson') {
+      if (quoi !== 'partie' && quoi !== 'sous-partie') return;
+      const r = insererLecon(cur.sections, apres, quoi === 'partie' ? 'section' : 'sub');
+      setD((prev) => ({ ...prev, sections: r.sections }));
+      setSelection(r.sel);
+      setFocusKey(r.sel ? r.sel.sub ?? r.sel.id : null);
+      return;
+    }
+    if (quoi === 'partie' || quoi === 'sous-partie') return;
+    const r = inserer(cur.blocks, apres, quoi, debut);
+    setD((prev) => ({ ...prev, blocks: r.blocks }));
+    setSelection(r.sel);
+    setFocusKey(r.sel ? r.sel.sub ?? r.sel.id : null);
+  }, []);
+  /** Choisir un élément ; `aller` : la feuille défile jusqu'à lui (plan, panneau). */
+  const choisir = useCallback((sel: Selection, aller = false) => {
+    setSelection(sel);
+    if (aller && sel) {
+      window.requestAnimationFrame(() => document.querySelector(`[data-pg-row="${sel.sub ?? sel.id}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+    }
+  }, []);
   const [loading, setLoading] = useState(editing || !!copie);
   const [restored, setRestored] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false); // « Suivant » cliqué : les champs manquants s'affichent
   const [showJson, setShowJson] = useState(false);
-  const [showPreview, setShowPreview] = useState(false); // téléphone : aperçu à la demande
-  // Écrire sur la feuille FIDNI (12/10/2026) ou dans le formulaire d'avant ; choix retenu.
-  const [view, setViewState] = useState<'feuille' | 'formulaire'>(() => {
-    try { return localStorage.getItem('fidni:assistant-vue') === 'formulaire' ? 'formulaire' : 'feuille'; } catch { return 'feuille'; }
+  // Écrire (04/12/2026) : élément ouvert dans le panneau, curseur à poser, document en plein écran.
+  const [selection, setSelection] = useState<Selection>(null);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [plein, setPlein] = useState(false);
+  // Hauteur de la barre d'outils collée en haut : le panneau de droite commence juste dessous.
+  const barreRef = useRef<HTMLDivElement>(null);
+  const [barreH, setBarreH] = useState(120);
+  useEffect(() => {
+    const el = barreRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setBarreH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
   });
-  const setView = (v: 'feuille' | 'formulaire') => { setViewState(v); try { localStorage.setItem('fidni:assistant-vue', v); } catch { /* rien */ } };
   const [sheetOnePage, setSheetOnePage] = useState(true);
   const [sheetSolutions, setSheetSolutions] = useState(false);
   const [sheetInfo, setSheetInfo] = useState<{ pages: number; printPages: number; density: number } | null>(null);
@@ -171,6 +214,17 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
   const [layoutOpen, setLayoutOpen] = useState(false);
   const sheetLayout = useSheetLayoutPrefs(user ? String(user.id) : 'guest');
   const dockOpen = useMiniMathDockOpen();
+  // Grand écran : MiniMath est un onglet du panneau de droite ; ailleurs, son panneau habituel.
+  const [grand, setGrand] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const f = () => setGrand(mq.matches);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
+  const avecMiniMath = canUseMiniMath(user);
+  // Écrire : menu de gauche replié pour laisser la place à la feuille et au panneau.
+  useRailReplie(step === 1);
 
   const typeDef = TYPES.find((t) => t.key === d.type)!;
 
@@ -253,6 +307,18 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
     if (!user) return;
     try { localStorage.removeItem(draftKey(user.id)); } catch { /* rien */ }
   };
+
+  useEffect(() => {
+    if (step !== 1) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (selection) setSelection(null);
+      else if (plein) setPlein(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [step, selection, plein]);
+  useEffect(() => { if (step !== 1) setPlein(false); }, [step]);
 
   // ── Validation par étape
   const structure = useMemo(() => buildStructure(d), [d]);
@@ -355,16 +421,6 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
     </div>
   );
 
-  const viewSwitch = (
-    <div role="group" aria-label={t('Façon d’écrire')} className="inline-flex rounded-xl bg-[#f2f1ee] p-0.5">
-      {([['feuille', 'Sur la feuille', FileText], ['formulaire', 'Formulaire', LayoutList]] as const).map(([v, label, Icon]) => (
-        <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold transition-colors ${view === v ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink'}`}>
-          <Icon className="h-3.5 w-3.5" /> {t(label)}
-        </button>
-      ))}
-    </div>
-  );
   const chosenLevels = levels.filter((l) => d.levelIds.includes(Number(l.id)));
   const chosenChapters = chapters.filter((c) => d.chapterIds.includes(c.id));
   const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -375,10 +431,11 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
   const missingClass = (cond: boolean) => (tried && cond ? 'ring-2 ring-[#e3b7b1]' : '');
 
   return (
-    <div className={`min-h-screen bg-paper pb-6 ${dockOpen && step === 1 ? 'md:pe-[360px]' : ''}`} ref={topRef}>
-      {/* MiniMath (03/12/2026) : panneau à droite pendant l'écriture (administrateurs). */}
-      {step === 1 && <MiniMathDock />}
-      <div className="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:pt-6 md:px-8">
+    <div className={`min-h-screen bg-paper pb-6 ${dockOpen && step === 1 && !grand ? 'md:pe-[360px]' : ''}`} ref={topRef}>
+      {/* MiniMath (03/12/2026) : panneau à droite pendant l'écriture (administrateurs) ; sur grand écran, onglet du
+          panneau de l'éditeur (04/12/2026). */}
+      {step === 1 && !grand && <MiniMathDock />}
+      <div className={`mx-auto w-full px-4 pt-4 sm:pt-6 md:px-8 ${step === 1 ? 'max-w-[1560px]' : 'max-w-[1180px]'}`}>
         {/* En-tête : retour, titre, étapes */}
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(typeDef.base))}
@@ -634,83 +691,63 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
           </div>
         )}
 
-        {/* ─────────────── Étape 2 : écrire */}
-        {step === 1 && view === 'formulaire' && (
-          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* ─────────────── Étape 2 : écrire — la feuille, et le panneau de l'élément choisi */}
+        {step === 1 && (() => {
+          const lecon = d.type === 'lesson';
+          const selBloc = selection ? d.blocks.find((b) => b.id === selection.id) : undefined;
+          const peutSub = !lecon && selBloc?.type === 'question';
+          const bouton = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-[13px] font-medium text-ink-soft hover:border-ink/40 hover:text-ink disabled:opacity-40 disabled:hover:border-line disabled:hover:text-ink-soft';
+          const panneau = (
+            <EditionPanel type={d.type} blocks={d.blocks} onBlocks={(blocks) => patch({ blocks })} sections={d.sections} onSections={(sections) => patch({ sections })}
+              selection={selection} onSelect={choisir} onInsert={insererIci} levelIds={d.levelIds} chapterIds={d.chapterIds} />
+          );
+          return (
+            <PleinEcranDocument.Provider value={{ ouvrir: () => setPlein(true), actif: plein }}>
+            <div className={plein ? 'fixed inset-0 z-[65] overflow-y-auto bg-paper px-3 pb-10 sm:px-6' : 'mt-6'} data-tour="creer-blocs"
+              role={plein ? 'dialog' : undefined} aria-label={plein ? t('Document en plein écran') : undefined}>
             <SharedToolbarProvider>
-            <div className="min-w-0" data-tour="creer-blocs">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                {viewSwitch}
-                <p className="text-[13px] text-ink-faint">{t('Équation :')} <kbd className="rounded bg-[#f2f1ee] px-1 font-sans">Alt</kbd>+<kbd className="rounded bg-[#f2f1ee] px-1 font-sans">=</kbd> ({t('ou')} <code className="rounded bg-[#f2f1ee] px-1">$…$</code>){t(', puis tape ta formule.')}</p>
-                <button type="button" onClick={() => setShowJson(true)} data-tour="creer-importer"
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-medium text-ink-faint hover:bg-[#f2f1ee] hover:text-ink">
-                  <FileJson className="h-3.5 w-3.5" /> {t('Importer un fichier')}
-                </button>
-              </div>
-              {/* Une seule barre d'outils, celle du champ où est le curseur, collée en haut pendant le défilement. */}
-              <SharedToolbarSlot className="mb-3" />
-              {d.type === 'lesson'
-                ? <LessonSectionsEditor sections={d.sections} onChange={(sections) => patch({ sections })} />
-                : <QuestionsEditor blocks={d.blocks} onChange={(blocks) => patch({ blocks })} isExam={d.type === 'exam'} />}
-              {tried && step2Missing.length > 0 && <p className="mt-3 text-[13px] text-[#9c3b2e]">{t('Écris {list}.', { list: step2Missing.join(t(' et ')) })}</p>}
-              <button type="button" onClick={() => setShowPreview(!showPreview)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-medium text-ink-soft hover:bg-[#f2f1ee] lg:hidden">
-                <Eye className="h-4 w-4" /> {showPreview ? t('Masquer l’aperçu') : t('Voir l’aperçu')}
-              </button>
-              {showPreview && <div className="mt-3 lg:hidden">{preview}</div>}
-            </div>
-            </SharedToolbarProvider>
-            <div className="sticky top-20 hidden max-h-[calc(100vh-7rem)] overflow-y-auto lg:block">{preview}</div>
-          </div>
-        )}
-
-        {step === 1 && view === 'feuille' && (
-          <div className="mt-6" data-tour="creer-blocs">
-            <SharedToolbarProvider>
-              {/* Barre de la feuille : ajouter, corrigé, une page ; puis la barre de mise en forme du champ actif. */}
-              <div className="sticky top-[60px] z-30 -mx-1 mb-3 space-y-2 bg-paper/95 px-1 pb-2 pt-1 backdrop-blur">
+              {/* Barre : ajouter (après l'élément choisi), corrigé, mise en page ; puis la barre du champ actif. */}
+              <div ref={barreRef} className={`sticky z-30 -mx-1 mb-3 space-y-2 bg-paper/95 px-1 pb-2 pt-2 backdrop-blur ${plein ? 'top-0' : 'top-[60px]'}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  {viewSwitch}
-                  <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
-                  {d.type === 'lesson' ? (
-                    <button type="button" onClick={() => patch({ sections: [...d.sections, newLessonSection()] })} className="fd-btn-primary min-h-9 px-3 text-[13px]">
-                      <Plus className="h-4 w-4" /> {t('Partie')}
-                    </button>
+                  <span className="text-[12.5px] font-medium text-ink-faint">{selection ? t('Ajouter après la sélection :') : t('Ajouter :')}</span>
+                  {lecon ? (
+                    <>
+                      <button type="button" onClick={() => insererIci(selection, 'partie')} className="fd-btn-primary min-h-9 px-3 text-[13px]"><Plus className="h-4 w-4" /> {t('Partie')}</button>
+                      <button type="button" disabled={!selection} onClick={() => insererIci(selection, 'sous-partie')} className={bouton}><ListPlus className="h-4 w-4" /> {t('Sous-partie')}</button>
+                    </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => patch({ blocks: [...d.blocks, newQuestion()] })} className="fd-btn-primary min-h-9 px-3 text-[13px]">
-                        <Plus className="h-4 w-4" /> {t('Question')}
+                      <button type="button" onClick={() => insererIci(selection, 'question')} className="fd-btn-primary min-h-9 px-3 text-[13px]"><Plus className="h-4 w-4" /> {t('Question')}</button>
+                      <button type="button" disabled={!peutSub} title={peutSub ? undefined : t('Choisis d’abord une question')} onClick={() => insererIci(selection, 'sub')} className={bouton}>
+                        <CornerDownRight className="h-4 w-4" /> {t('Sous-question')}
                       </button>
-                      <button type="button" onClick={() => patch({ blocks: [...d.blocks, { id: Math.random().toString(36).slice(2, 9), type: 'context', content: { type: 'text', html: '' }, subQuestions: [] }] })}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-[13px] font-medium text-ink-soft hover:border-ink/40 hover:text-ink">
-                        <Text className="h-4 w-4" /> {t('Texte')}
-                      </button>
+                      <button type="button" onClick={() => insererIci(selection, 'context')} className={bouton}><Text className="h-4 w-4" /> {t('Texte')}</button>
                       {d.type === 'exam' && (
-                        <button type="button" onClick={() => patch({ blocks: [...d.blocks, newSection(d.blocks.filter((b) => b.type === 'section').length + 1)] })}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-[13px] font-medium text-ink-soft hover:border-ink/40 hover:text-ink">
-                          <Heading className="h-4 w-4" /> {t('Exercice {n}', { n: d.blocks.filter((b) => b.type === 'section').length + 1 })}
-                        </button>
+                        <button type="button" onClick={() => insererIci(selection, 'section')} className={bouton}><Heading className="h-4 w-4" /> {t('Exercice')}</button>
                       )}
-                      <label className="ms-1 inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-soft">
-                        <input type="checkbox" className="accent-[#1a7a4a]" checked={sheetSolutions} onChange={(e) => setSheetSolutions(e.target.checked)} />
-                        {t('Corrigé sur la feuille')}
-                      </label>
                     </>
+                  )}
+                  <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
+                  {!lecon && (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-soft">
+                      <input type="checkbox" className="accent-[#1a7a4a]" checked={sheetSolutions} onChange={(e) => setSheetSolutions(e.target.checked)} />
+                      {t('Corrigé sur la feuille')}
+                    </label>
                   )}
                   <button ref={layoutRef} type="button" onClick={() => setLayoutOpen((v) => !v)} aria-expanded={layoutOpen}
                     className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium ${layoutOpen ? 'border-brand bg-brand-soft text-brand-hover' : 'border-line bg-white text-ink-soft hover:border-ink/40 hover:text-ink'}`}>
                     <LayoutTemplate className="h-4 w-4" /> {t('Mise en page')}
                   </button>
                   <FloatingPanel anchorRef={layoutRef} open={layoutOpen} onClose={() => setLayoutOpen(false)} placement="bottom-start"
-                    className="w-max max-w-[calc(100vw-24px)] rounded-2xl border border-line bg-white p-4 shadow-[0_16px_40px_rgba(20,18,16,.14)]">
+                    className="z-[80] w-max max-w-[calc(100vw-24px)] rounded-2xl border border-line bg-white p-4 shadow-[0_16px_40px_rgba(20,18,16,.14)]">
                     <LayoutPicker entete={sheetLayout.entete} bord={sheetLayout.bord}
                       onEntete={(e) => sheetLayout.setLayout({ entete: e === 'aucun' ? 'fidni' : e })} onBord={(b) => sheetLayout.setLayout({ bord: b })} />
                     <p className="mt-3 max-w-[340px] text-[12px] text-ink-faint">{t('Le même choix sert à la feuille PDF. Établissement et classe : dans l’aperçu PDF.')}</p>
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-soft" title={t('Texte, interlignes et marges se resserrent comme à l’impression (jamais sous 9 pt)')}>
+                      <input type="checkbox" className="accent-[#1a7a4a]" checked={sheetOnePage} onChange={(e) => setSheetOnePage(e.target.checked)} />
+                      {t('Tenir sur 1 page')}
+                    </label>
                   </FloatingPanel>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-soft" title={t('Texte, interlignes et marges se resserrent comme à l’impression (jamais sous 9 pt)')}>
-                    <input type="checkbox" className="accent-[#1a7a4a]" checked={sheetOnePage} onChange={(e) => setSheetOnePage(e.target.checked)} />
-                    {t('Tenir sur 1 page')}
-                  </label>
                   {sheetInfo && (
                     <span className={`text-[12.5px] font-semibold ${sheetOnePage && sheetInfo.pages > 1 ? 'text-gold-strong' : 'text-brand-hover'}`}>
                       <FileText className="me-1 inline h-3.5 w-3.5" />
@@ -718,28 +755,71 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
                       {sheetOnePage && sheetInfo.density > 0 ? ` · ${t('resserrée')}` : ''}
                     </span>
                   )}
-                  <button type="button" onClick={() => setShowJson(true)} data-tour="creer-importer"
-                    className="ms-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-medium text-ink-faint hover:bg-[#f2f1ee] hover:text-ink">
-                    <FileJson className="h-3.5 w-3.5" /> {t('Importer un fichier')}
-                  </button>
+                  <span className="ms-auto flex items-center gap-1">
+                    <button type="button" onClick={() => setShowJson(true)} data-tour="creer-importer"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-faint hover:bg-[#f2f1ee] hover:text-ink">
+                      <FileJson className="h-3.5 w-3.5" /> {t('Importer')}
+                    </button>
+                    <button type="button" onClick={() => setPlein(!plein)} title={plein ? t('Quitter le plein écran (Échap)') : t('Tout le document en plein écran')}
+                      className={bouton}>
+                      {plein ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />} {plein ? t('Quitter') : t('Plein écran')}
+                    </button>
+                  </span>
                 </div>
                 <SharedToolbarSlot />
               </div>
               {tried && step2Missing.length > 0 && <p className="mb-3 text-[13px] text-[#9c3b2e]">{t('Écris {list}.', { list: step2Missing.join(t(' et ')) })}</p>}
-              <SheetEditor
-                type={d.type} title={d.title} kindLabel={d.type === 'exam' ? 'Examen' : d.type === 'lesson' ? 'Leçon' : 'Exercice'}
-                levels={levels.filter((l) => d.levelIds.includes(Number(l.id))).map((l) => l.name)}
-                subjects={subjects.filter((x) => Number(x.id) === subjectId).map((x) => x.name)}
-                difficultyLabel={d.type !== 'lesson' ? DIFFICULTIES.find((x) => x.key === d.difficulty)?.label : undefined}
-                durationLabel={d.type === 'exam' && d.durationMinutes ? (d.durationMinutes >= 60 ? `${Math.floor(d.durationMinutes / 60)} h${d.durationMinutes % 60 ? ` ${String(d.durationMinutes % 60).padStart(2, '0')}` : ''}` : `${d.durationMinutes} min`) : undefined}
-                blocks={d.blocks} onBlocks={(blocks) => patch({ blocks })}
-                sections={d.sections} onSections={(sections) => patch({ sections })}
-                onePage={sheetOnePage} showSolutions={sheetSolutions} onShowSolutions={() => setSheetSolutions(true)}
-                onLayout={setSheetInfo}
-                entete={sheetLayout.entete} bord={sheetLayout.bord} school={sheetLayout.school} teacher={sheetLayout.teacher} />
+              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+                <div className="min-w-0">
+                  <SheetEditor
+                    type={d.type} title={d.title} kindLabel={d.type === 'exam' ? 'Examen' : d.type === 'lesson' ? 'Leçon' : 'Exercice'}
+                    levels={levels.filter((l) => d.levelIds.includes(Number(l.id))).map((l) => l.name)}
+                    subjects={subjects.filter((x) => Number(x.id) === subjectId).map((x) => x.name)}
+                    difficultyLabel={d.type !== 'lesson' ? DIFFICULTIES.find((x) => x.key === d.difficulty)?.label : undefined}
+                    durationLabel={d.type === 'exam' && d.durationMinutes ? (d.durationMinutes >= 60 ? `${Math.floor(d.durationMinutes / 60)} h${d.durationMinutes % 60 ? ` ${String(d.durationMinutes % 60).padStart(2, '0')}` : ''}` : `${d.durationMinutes} min`) : undefined}
+                    blocks={d.blocks} onBlocks={(blocks) => patch({ blocks })}
+                    sections={d.sections} onSections={(sections) => patch({ sections })}
+                    onePage={sheetOnePage} showSolutions={sheetSolutions}
+                    selection={selection} onSelect={choisir} onInsert={insererIci} focusKey={focusKey} onFocused={() => setFocusKey(null)}
+                    onLayout={setSheetInfo} zoomMax={1.4}
+                    entete={sheetLayout.entete} bord={sheetLayout.bord} school={sheetLayout.school} teacher={sheetLayout.teacher} />
+                </div>
+                <aside className="sticky hidden min-h-[420px] flex-col overflow-hidden rounded-2xl border border-line bg-white lg:flex"
+                  style={{ top: (plein ? 0 : 60) + barreH + 4, height: `calc(100vh - ${(plein ? 0 : 60) + barreH + 20}px)` }}
+                  aria-label={t('Réglages de l’élément choisi')}>
+                  {avecMiniMath && grand && (
+                    <div className="flex shrink-0 gap-1 border-b border-line bg-[#fbfaf8] p-1.5" role="tablist">
+                      {([[false, t('Réglages')], [true, 'MiniMath']] as const).map(([mm, label]) => (
+                        <button key={String(mm)} type="button" role="tab" aria-selected={dockOpen === mm} onClick={() => miniMathDock.setOpen(mm)}
+                          className={`inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors ${dockOpen === mm ? 'bg-white text-ink shadow-sm' : 'text-ink-faint hover:text-ink'}`}>
+                          {mm && <span aria-hidden className="font-serif text-[12px] italic text-brand">√x</span>}{label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {grand && <MiniMathDock placement="panneau" />}
+                  {!(dockOpen && grand) && <div className="min-h-0 flex-1 overflow-y-auto p-4">{panneau}</div>}
+                  {/* Grand écran : précédent / vérifier au pied du panneau, la feuille reste entièrement visible. */}
+                  <div className="flex shrink-0 items-center gap-2 border-t border-line bg-[#fbfaf8] p-2.5">
+                    <span aria-live="polite" className="min-w-0 flex-1 text-[12px] leading-snug text-[#9c3b2e]">
+                      {tried && step2Missing.length > 0 ? t('Il manque {list}.', { list: step2Missing.join(t(', ')) }) : ''}
+                    </span>
+                    <button type="button" onClick={() => go(0)} className="min-h-10 rounded-xl border border-line bg-white px-3 text-[13px] font-medium text-ink-soft hover:text-ink">{t('Précédent')}</button>
+                    <button type="button" onClick={() => go(2)} className="fd-btn-primary min-h-10 px-4 text-[13px]">{t('Vérifier')} <ArrowRight className="h-4 w-4" /></button>
+                  </div>
+                </aside>
+              </div>
+              {/* Téléphone et tablette : le panneau monte du bas quand un élément est choisi. */}
+              {selection && (
+                <div className="fixed inset-x-0 bottom-0 z-[66] max-h-[62vh] overflow-y-auto rounded-t-2xl border-t border-line bg-white p-4 shadow-[0_-12px_32px_rgba(20,18,16,.14)] lg:hidden">
+                  {panneau}
+                </div>
+              )}
             </SharedToolbarProvider>
-          </div>
-        )}
+            </div>
+            </PleinEcranDocument.Provider>
+          );
+        })()}
 
         {/* ─────────────── Étape 3 : vérifier et publier */}
         {step === 2 && (
@@ -789,7 +869,7 @@ const WizardPage: React.FC<{ contentType?: WizardContentType }> = ({ contentType
 
       {/* Barre du bas : précédent / suivant (collée en bas de l'écran, dans la colonne de la page) */}
       {step < 2 && (
-        <div className="sticky bottom-[calc(var(--fd-tabbar-h,0px)+12px)] z-30 mx-auto mt-8 max-w-[1180px] px-4 md:px-8">
+        <div className={`sticky bottom-[calc(var(--fd-tabbar-h,0px)+12px)] z-30 mx-auto mt-8 max-w-[1180px] px-4 md:px-8 ${step === 1 ? 'lg:hidden' : ''}`}>
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/95 px-4 py-3 shadow-[0_-6px_20px_rgba(20,18,16,.06)] backdrop-blur">
             <span aria-live="polite" className="min-w-0 text-[12.5px] leading-snug text-[#9c3b2e]">
               {tried && (step === 0 ? step1Missing : step2Missing).length > 0 ? t('Il manque {list}.', { list: (step === 0 ? step1Missing : step2Missing).join(t(', ')) }) : ''}

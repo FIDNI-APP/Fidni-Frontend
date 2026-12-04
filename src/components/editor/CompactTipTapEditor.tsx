@@ -34,6 +34,7 @@ import { colorOptions, mathFormulaCategories, mathSymbolGroups } from './editorC
 import { CalloutExtension } from './extensions/CalloutExtension';
 import { CALLOUT_CONFIGS, CalloutType } from '@/types/callout';
 import { useSharedToolbar } from './SharedToolbar';
+import { usePleinEcranDocument } from './pleinEcranDocument';
 import { EquationNode, type ActiveEquation } from './word/EquationNode';
 import { TV_MARK } from './word/tvMark';
 import { PageSpacers } from '@/components/paper/livePagination';
@@ -417,6 +418,8 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
   const touched = useRef(false);
   // Barre partagée (SharedToolbar) : ce champ y prend la place quand il reçoit le curseur.
   const shared = useSharedToolbar();
+  // Dans l'éditeur de contenu, « Plein écran » ouvre tout le document (pleinEcranDocument.ts).
+  const docPlein = usePleinEcranDocument();
   const myId = useId();
   const sharedRef = useRef(shared);
   sharedRef.current = shared;
@@ -651,8 +654,9 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
       <span className="text-[13px] leading-none">↗↘</span> <span className="hidden sm:inline">Tableau de var.</span>
     </ToolbarButton>
   );
-  const fullscreenButton = word && (
-    <ToolbarButton label="Plein écran : ouvrir dans l’éditeur de documents" wide onClick={() => { eq?.close('after'); setFullscreen(true); }}>
+  const fullscreenButton = word && !docPlein?.actif && (
+    <ToolbarButton label={docPlein ? 'Plein écran : tout le document' : 'Plein écran : ouvrir dans l’éditeur de documents'} wide
+      onClick={() => { eq?.close('after'); if (docPlein) docPlein.ouvrir(); else setFullscreen(true); }}>
       <Maximize2 className="h-4 w-4" /> <span className="hidden sm:inline">Plein écran</span>
     </ToolbarButton>
   );

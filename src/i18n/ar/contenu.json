@@ -385,5 +385,13 @@
   "Le même choix sert à la feuille PDF. Établissement et classe : dans l’aperçu PDF.": "يُستعمل نفس الاختيار في ورقة PDF. المؤسسة والقسم: في معاينة PDF.",
   "Copier {title}": "نسخ {title}",
   "La copie s’ouvre tout de suite. L’original ne change pas.": "تُفتح النسخة فورًا. الأصل لا يتغيّر.",
-  "Dans Mes documents : tu le modifies comme dans Word, avec ton en-tête.": "في «وثائقي»: تعدّله كما في Word مع ترويستك."
+  "Dans Mes documents : tu le modifies comme dans Word, avec ton en-tête.": "في «وثائقي»: تعدّله كما في Word مع ترويستك.",
+  "Document en plein écran": "المستند بملء الشاشة",
+  "Ajouter après la sélection :": "إضافة بعد العنصر المحدد:",
+  "Ajouter :": "إضافة:",
+  "Sous-partie": "جزء فرعي",
+  "Choisis d’abord une question": "اختر سؤالًا أولًا",
+  "Quitter le plein écran (Échap)": "الخروج من ملء الشاشة (Échap)",
+  "Tout le document en plein écran": "كل المستند بملء الشاشة",
+  "Réglages de l’élément choisi": "إعدادات العنصر المحدد"
 }
