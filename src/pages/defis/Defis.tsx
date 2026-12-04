@@ -7,6 +7,10 @@ import { DefiPanel, NIVEAU, THEME, dateDefi } from '@/components/defi/DefiPanel'
 import { SEO } from '@/components/layout/SEO';
 import { Page, PageHeader, Section } from '@/components/space/Page';
 import { useAuth } from '@/contexts/AuthContext';
+import { ChoixContacts } from '@/components/messages/parts';
+import { amisApi, raisonRefus } from '@/lib/api/messagerieApi';
+import { AMIS_ACTIF } from '@/lib/features';
+import toast from 'react-hot-toast';
 import { defiApi, type Defi, type DefiArchive } from '@/lib/api/defiApi';
 import { t } from '@/i18n';
 
@@ -18,7 +22,9 @@ const Erreur: React.FC<{ onRetry: () => void; texte: string }> = ({ onRetry, tex
 );
 
 export const Defis: React.FC = () => {
-  const { isLoading } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
+  // Défier des amis (04/12/2026) : ils sont prévenus par la cloche, les résultats sont dans Membres › Défis.
+  const [defier, setDefier] = useState(false);
   const [defi, setDefi] = useState<Defi | null>(null);
   const [archives, setArchives] = useState<DefiArchive[] | null>(null);
   const [etat, setEtat] = useState<'charge' | 'pret' | 'erreur'>('charge');
@@ -46,7 +52,21 @@ export const Defis: React.FC = () => {
   return (
     <Page>
       <SEO title="Défi du jour de maths | Fidni" description="Un problème de maths par jour, le même pour tous les niveaux du lycée, avec des indices et la solution." canonicalUrl="/defis" />
-      <PageHeader title={t('Défi du jour')} subtitle={t('Un problème par jour, le même pour tous. Bloqué ? Prends un indice.')} />
+      <PageHeader title={t('Défi du jour')} subtitle={t('Un problème par jour, le même pour tous. Bloqué ? Prends un indice.')}
+        actions={AMIS_ACTIF && isAuthenticated && defi ? (
+          <button type="button" onClick={() => setDefier(true)} className="fd-btn-ghost min-h-10">{t('Défier des amis')}</button>
+        ) : undefined} />
+      {AMIS_ACTIF && isAuthenticated && (
+        <ChoixContacts open={defier} onClose={() => setDefier(false)} titre={t('Défier des amis')} action={t('Défier')}
+          sousTitre={t('Ils reçoivent le défi dans leurs notifications.')}
+          onValider={async (noms) => {
+            try {
+              await amisApi.defier(noms, { genre: 'jour' });
+              setDefier(false);
+              toast.success(t('Défi envoyé.'));
+            } catch (e) { toast.error(raisonRefus(e, t('Défi impossible pour le moment.'))); }
+          }} />
+      )}
       <div className="flex flex-col gap-8">
         {etat === 'erreur' ? <Erreur onRetry={() => retryDay((n) => n + 1)} texte={t('Ce défi n’a pas pu se charger. Vérifie ta connexion.')} />
           : etat === 'charge' ? <div className="h-64 animate-pulse rounded-2xl border border-line bg-white" role="status" aria-label={t('Chargement')} />

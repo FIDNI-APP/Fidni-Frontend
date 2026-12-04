@@ -3,7 +3,8 @@
  * l'adresse (?onglet=) :
  *  - Élèves de ton niveau : la recherche et leurs visages (04/12/2026 : plus de professeurs ni de classements) ;
  *  - Mon fil : ce que font ceux que tu suis (discussions lancées, badges gagnés, publications) ;
- *  - Abonnés : les demandes à valider, puis tes abonnés.
+ *  - Abonnés : les demandes à valider, puis tes abonnés ;
+ *  - Défis (04/12/2026) : défis entre amis (components/communaute/DefisAmis).
  * Réservé aux membres connectés (les profils restent publics, la recherche non).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -20,6 +21,7 @@ import {
 import { CarteMembre, LigneMembre, profilUrl } from '@/components/communaute/CarteMembre';
 import { BoutonSuivre } from '@/components/communaute/BoutonSuivre';
 import { ListeMembres } from '@/components/communaute/ListeMembres';
+import { OngletDefis } from '@/components/communaute/DefisAmis';
 import { useDemandes } from '@/components/communaute/useDemandes';
 import { Medaille, libelleBadge } from '@/components/communaute/art';
 import { MathText } from '@/components/skilliq/MathText';
@@ -28,8 +30,8 @@ import { confirmer } from '@/lib/confirmer';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
-type Onglet = 'decouvrir' | 'abonnements' | 'abonnes';
-const ONGLETS: Onglet[] = ['decouvrir', 'abonnements', 'abonnes'];
+type Onglet = 'decouvrir' | 'abonnements' | 'abonnes' | 'defis';
+const ONGLETS: Onglet[] = ['decouvrir', 'abonnements', 'abonnes', 'defis'];
 
 const GRILLE = 'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
 // Une seule rangée par section : ce qui dépasse attend « Tout voir ».
@@ -88,7 +90,8 @@ const OngletDecouvrir: React.FC = () => {
   useEffect(() => { setPage(1); setResultats(null); }, [q, niveau]);
   useEffect(() => {
     let vivant = true;
-    communauteApi.membres({ q: q || undefined, role: 'eleve', niveau: niveau || undefined, page })
+    // Une recherche par nom cherche dans tous les niveaux (on cherche quelqu'un qu'on connaît).
+    communauteApi.membres({ q: q || undefined, role: 'eleve', niveau: (!q && niveau) || undefined, page })
       .then((r) => { if (vivant) setResultats((prev) => (page > 1 && prev ? { ...r, results: [...prev.results, ...r.results] } : r)); })
       .catch(() => { if (vivant) setErreur(true); });
     return () => { vivant = false; };
@@ -111,7 +114,7 @@ const OngletDecouvrir: React.FC = () => {
       {erreur && <p role="alert" className="mt-6 text-[14px] text-ink-soft">{t('La page n’a pas pu se charger. Vérifie ta connexion.')}</p>}
 
       <div className="mt-9">
-        <Section title={niveau ? t('Élèves de ton niveau') : t('Élèves')}>
+        <Section title={niveau && !q ? t('Élèves de ton niveau') : t('Élèves')}>
           <div className="mt-2">
             {resultats === null ? <VisagesSkeleton /> : resultats.results.length === 0 ? (
               <Vide>{q ? t('Aucun élève trouvé') : t('Pas encore d’autre élève de ton niveau.')}</Vide>
@@ -305,6 +308,7 @@ export const Membres: React.FC = () => {
     { key: 'decouvrir' as const, label: 'Élèves de ton niveau' },
     { key: 'abonnements' as const, label: 'Mon fil' },
     { key: 'abonnes' as const, label: 'Abonnés', count: nbDemandes || undefined },
+    { key: 'defis' as const, label: 'Défis' },
   ], [nbDemandes]);
 
   const seo = <SEO title={`${t('Membres')} – Fidni`} description={t('Les élèves de Fidni.')} noindex />;
@@ -329,6 +333,7 @@ export const Membres: React.FC = () => {
       {onglet === 'decouvrir' && <OngletDecouvrir />}
       {onglet === 'abonnements' && <OngletFil username={user.username} versDecouvrir={() => choisir('decouvrir')} />}
       {onglet === 'abonnes' && <OngletAbonnes username={user.username} onDemandes={setNbDemandes} />}
+      {onglet === 'defis' && <OngletDefis />}
     </Page>
   );
 };

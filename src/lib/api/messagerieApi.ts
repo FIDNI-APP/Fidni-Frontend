@@ -175,3 +175,27 @@ export function lienFichier(url?: string): string {
   if (!url) return '';
   return `${String(api.defaults.baseURL || '').replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
 }
+
+/** Défi entre amis (04/12/2026, backend apps/messagerie/amis.py) : Membres › Défis. */
+export interface DefiAmis {
+  id: number;
+  titre: string;
+  donnees: DonneesDefi & { date?: string };
+  created_at: string;
+  lanceur: number;
+  membres: Membre[];
+  resultats: LigneDefi[];
+  moi_fini: boolean;
+  /** Défi du jour d'un jour passé : on ne peut plus le faire. */
+  termine: boolean;
+}
+
+/** Entre amis, sans messagerie (04/12/2026) : tout arrive par la cloche des amis choisis (abonnés mutuels). */
+export const amisApi = {
+  envoyer: (a: string[], p: { genre: 'contenu' | 'question'; id: number; ancre?: string }) =>
+    api.post('/amis/envoyer/', { a, ...p }).then((r) => r.data.envoyes as number),
+  defis: () => api.get('/amis/defis/')
+    .then((r) => r.data as { results: DefiAmis[]; quiz: { id: number; nom: string; niveau: number }[] }),
+  defier: (a: string[], p: { genre: 'jour' } | { genre: 'quiz'; chapitre: number; niveau?: number; type?: string }) =>
+    api.post('/amis/defis/', { a, ...p }).then((r) => r.data as DefiAmis),
+};

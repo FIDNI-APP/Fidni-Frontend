@@ -32,7 +32,7 @@ import { ChoixContacts } from '@/components/messages/parts';
 import { SalleTravail } from '@/components/messages/SalleTravail';
 import { messagerieApi, raisonRefus } from '@/lib/api/messagerieApi';
 import { useAuthModal } from '@/components/auth/AuthController';
-import { MESSAGERIE_ACTIVE, isModerator, isTeacherOrAdmin } from '@/lib/features';
+import { AMIS_ACTIF, isModerator, isTeacherOrAdmin } from '@/lib/features';
 import { CopyContentDialog } from '@/components/content/viewer/CopyContentDialog';
 import { useBreadcrumb } from '@/contexts/BreadcrumbContext';
 import { ContentHeader } from '@/components/content/viewer/ContentHeader';
@@ -717,7 +717,7 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
   );
 
   // Envoyer une question précise à un ami (pas pendant une épreuve).
-  const envoyerQuestion = MESSAGERIE_ACTIVE && isAuthenticated && !examRunning
+  const envoyerQuestion = AMIS_ACTIF && isAuthenticated && !examRunning
     ? (path: string) => setAEnvoyer({ genre: 'question', id: content.id, ancre: questionAnchor(path) }) : null;
   return (
     <EnvoyerQuestionContext.Provider value={envoyerQuestion}>
@@ -757,8 +757,8 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
           sessionCount={isLesson ? 0 : timerHook.getSessionCount()}
           onOpenHistory={isLesson ? undefined : timerHook.loadHistory}
           hideTabs={examRunning}
-          onTogether={MESSAGERIE_ACTIVE && isAuthenticated && !salle ? () => setChoixGroupe(true) : undefined}
-          onEnvoyer={MESSAGERIE_ACTIVE && isAuthenticated && !examRunning ? () => setAEnvoyer({ genre: 'contenu', id: content.id }) : undefined}
+          onTogether={AMIS_ACTIF && isAuthenticated && !salle ? () => setChoixGroupe(true) : undefined}
+          onEnvoyer={AMIS_ACTIF && isAuthenticated && !examRunning ? () => setAEnvoyer({ genre: 'contenu', id: content.id }) : undefined}
         />
 
         {/* « Où en es-tu ? » : en haut, au-dessus de la feuille (pas pendant l'épreuve). */}
@@ -835,14 +835,14 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
 
       <SignupBanner contentId={id} />
 
-      {MESSAGERIE_ACTIVE && isAuthenticated && <EnvoyerAmi envoi={aEnvoyer} onClose={() => setAEnvoyer(null)} />}
+      {AMIS_ACTIF && isAuthenticated && <EnvoyerAmi envoi={aEnvoyer} onClose={() => setAEnvoyer(null)} />}
       {/* Travailler à plusieurs : choisir des abonnés mutuels, puis la salle s'ouvre ici. */}
-      {MESSAGERIE_ACTIVE && isAuthenticated && (
+      {AMIS_ACTIF && isAuthenticated && (
         <ChoixContacts open={choixGroupe} onClose={() => setChoixGroupe(false)} titre={t('Faire ce sujet avec des amis')} action={t('Inviter')}
           sousTitre={t('Choisis jusqu’à 5 amis (vous vous suivez tous les deux).')}
           aide={(
             <ol className="mb-4 space-y-2 rounded-xl bg-[#f7f6f3] p-3.5 text-[13.5px] leading-snug text-ink">
-              {[t('Chacun fait le sujet sur sa propre feuille.'), t('Vous voyez à quelle question est chacun.'), t('Vous discutez ou vous vous appelez à côté.')].map((x, i) => (
+              {[t('Ils reçoivent l’invitation dans leurs notifications.'), t('Chacun fait le sujet sur sa propre feuille.'), t('Vous voyez à quelle question est chacun.')].map((x, i) => (
                 <li key={i} className="flex gap-2.5"><span className="fd-nums inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11.5px] font-semibold text-white">{i + 1}</span>{x}</li>
               ))}
             </ol>
@@ -854,11 +854,11 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
               const next = new URLSearchParams(searchParams);
               next.set('salle', String(c.id));
               setSearchParams(next);
-              toast.success(t('Invitation envoyée. Le groupe peut te rejoindre ici.'));
+              toast.success(t('Invitation envoyée.'));
             } catch (e) { toast.error(raisonRefus(e, t('Invitation impossible pour le moment.'))); }
           }} />
       )}
-      {MESSAGERIE_ACTIVE && isAuthenticated && salle && user && (
+      {AMIS_ACTIF && isAuthenticated && salle && user && (
         <SalleTravail conversation={salle} contenu={content.id} moi={Number(user.id)} onFermer={() => {
           const next = new URLSearchParams(searchParams);
           next.delete('salle');

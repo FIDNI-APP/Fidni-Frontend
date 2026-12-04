@@ -234,7 +234,7 @@ export const ChoixContacts: React.FC<{
   };
   return (
     <ModalShell open={open} onClose={onClose} title={titre} labelId={id} onSubmit={valider}
-      subtitle={sousTitre ?? t('Tu peux écrire aux membres que tu suis et qui te suivent.')}>
+      subtitle={sousTitre ?? t('Tes amis : les membres que tu suis et qui te suivent.')}>
       {aide}
       <label className="relative block">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" aria-hidden />
@@ -248,7 +248,7 @@ export const ChoixContacts: React.FC<{
           <div className="px-4 py-8 text-center text-[13.5px] text-ink-soft">
             {contacts.length === 0 ? (
               <>
-                <p>{t('Personne pour l’instant : il faut vous suivre tous les deux pour vous écrire.')}</p>
+                <p>{t('Personne pour l’instant : il faut vous suivre tous les deux.')}</p>
                 <Link to="/membres" onClick={onClose} className="mt-2 inline-block font-semibold text-brand hover:underline">{t('Trouver des membres')}</Link>
               </>
             ) : t('Aucun résultat.')}
