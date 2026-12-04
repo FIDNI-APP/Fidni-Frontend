@@ -26,11 +26,12 @@ export function hasParcoursAccess(user: { is_superuser?: boolean; is_staff?: boo
  * Messagerie, appels, visio et travail à plusieurs (13/11/2026) : en développement SEULEMENT (Natsu : le site a deux mois,
  * pas trop de fonctionnalités d'un coup ; on la sortira une fois finie et étudiée). Le serveur est en ligne, mais le
  * site en production n'en montre rien et n'ouvre aucune connexion temps réel. Visible seulement sur localhost (`npm run dev`)
+ * et sur le serveur de test test.fidni.fr (04/12/2026, backend/deploy/ovh/test-front.sh)
  * (pas d'import.meta.env.DEV : l'obfuscation le casse, voir lib/usage.ts). Le jour de la sortie : true, puis
  * security-headers.conf (camera/microphone=(self)) — voir le commentaire là-bas.
  */
 export const MESSAGERIE_ACTIVE: boolean = typeof window !== 'undefined'
-  && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  && ['localhost', '127.0.0.1', 'test.fidni.fr'].includes(window.location.hostname);
 
 /**
  * Page Membres (/membres : chercher des membres, fil des abonnements) : fermée depuis le 09/11/2026 ; elle revient avec
