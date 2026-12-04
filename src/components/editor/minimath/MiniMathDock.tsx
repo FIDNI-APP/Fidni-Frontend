@@ -4,7 +4,8 @@
  * un clic le rouvre. Ouvert d'office la première fois sur un grand écran ; le choix est retenu.
  *
  * `placement` : « page » = panneau fixe à droite de l'écran (assistant « Ajouter un contenu ») ; « inline » = une
- * colonne dans une mise en page plein écran (éditeur de documents). Téléphone : en bas de l'écran.
+ * colonne dans une mise en page plein écran (éditeur de documents) ; « panneau » = un onglet du panneau de droite de
+ * l'éditeur de contenu (04/12/2026 : deux panneaux à droite écrasaient la feuille). Téléphone : en bas de l'écran.
  * Réservé à qui peut utiliser MiniMath (lib/features.ts › canUseMiniMath).
  */
 import React, { Suspense, lazy, useEffect, useState } from 'react';
@@ -43,7 +44,7 @@ export function useMiniMathDockOpen() {
   return allowed && s.open && s.mounted.length > 0;
 }
 
-export const MiniMathDock: React.FC<{ placement?: 'page' | 'inline' }> = ({ placement = 'page' }) => {
+export const MiniMathDock: React.FC<{ placement?: 'page' | 'inline' | 'panneau' }> = ({ placement = 'page' }) => {
   const allowed = canUseMiniMath(useAuthOptional()?.user);
   const [id, setId] = useState<number | null>(null);
   useEffect(() => {
@@ -64,6 +65,7 @@ export const MiniMathDock: React.FC<{ placement?: 'page' | 'inline' }> = ({ plac
   };
 
   if (!s.open) {
+    if (placement === 'panneau') return null; // l'onglet du panneau de droite le rouvre
     return (
       <button type="button" onClick={() => miniMathDock.setOpen(true)} title="Ouvrir MiniMath : écrire une formule en grand"
         className={`mm-tab fixed z-[45] inline-flex items-center gap-2 bg-brand font-semibold text-white shadow-[0_8px_24px_-8px_rgba(20,18,16,.45)] transition-colors hover:bg-brand-hover
@@ -88,6 +90,7 @@ export const MiniMathDock: React.FC<{ placement?: 'page' | 'inline' }> = ({ plac
   );
 
   const base = 'mm-dialog mm-dock flex flex-col bg-surface text-ink';
+  if (placement === 'panneau') return <div className={`${base} min-h-0 flex-1`}>{panel}</div>;
   if (placement === 'inline') {
     return (
       <aside aria-label="MiniMath" className={`${base} max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[60] max-md:max-h-[72vh] max-md:rounded-t-2xl max-md:border-t max-md:shadow-[0_-12px_32px_-12px_rgba(20,18,16,.35)]

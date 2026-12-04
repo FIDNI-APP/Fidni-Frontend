@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { railReplie } from './railReplie';
 import { useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -11,6 +12,7 @@ import Footer from './Footer';
 import { BreadcrumbProvider } from '@/contexts/BreadcrumbContext';
 
 const COLLAPSE_KEY = 'fd-sidebar-collapsed';
+// (railReplie : une page peut demander le menu replié le temps de sa visite, sans toucher la préférence.)
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -47,7 +49,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showFooter = true 
     return () => document.body.classList.remove('mobile-menu-open');
   }, [mobileOpen]);
 
+  const demandeReplie = railReplie.useDemande();
   const toggleCollapsed = () => {
+    if (demandeReplie) { railReplie.lever(); if (collapsed) setCollapsed(false); return; }
     setCollapsed(prev => {
       const next = !prev;
       try { localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0'); } catch { /* préférence facultative */ }
@@ -59,7 +63,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showFooter = true 
     <BreadcrumbProvider>
       <div className="flex min-h-screen" style={{ background: '#faf9f7' }}>
         <Sidebar
-          collapsed={collapsed}
+          collapsed={collapsed || demandeReplie}
           onToggleCollapsed={toggleCollapsed}
           mobileOpen={mobileOpen}
           onCloseMobile={() => setMobileOpen(false)}
