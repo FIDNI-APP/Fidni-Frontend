@@ -69,7 +69,7 @@ export const RevisionNudge: React.FC<{
   };
 
   return (
-    <div ref={ref} role="status" className="relative md:fixed md:bottom-4 md:end-4 md:z-40 md:w-[360px] rounded-2xl border border-line bg-white p-4 shadow-sm md:shadow-[0_16px_40px_rgba(20,18,16,.16)]">
+    <div ref={ref} role="status" className="relative md:fixed md:bottom-4 md:end-[calc(var(--fd-chat-w,0px)+16px)] md:z-40 md:w-[360px] rounded-2xl border border-line bg-white p-4 shadow-sm md:shadow-[0_16px_40px_rgba(20,18,16,.16)]">
       <button type="button" onClick={close} aria-label={t('Fermer')} className="absolute top-2.5 end-2.5 p-1.5 [@media(pointer:coarse)]:p-2.5 [@media(pointer:coarse)]:top-1 [@media(pointer:coarse)]:end-1 rounded-lg text-ink-faint hover:text-ink hover:bg-[#f2f1ee]">
         <X className="w-4 h-4" />
       </button>

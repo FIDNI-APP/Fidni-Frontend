@@ -109,15 +109,15 @@ export const CarteInvitation: React.FC<{ m: Message; conversation: number; de: s
   const c = m.donnees.contenu;
   if (!c) return null;
   return (
-    <div className="w-[min(100%,340px)] overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="px-4 py-3">
-        <p className="text-[12px] font-medium text-ink-faint">{moi ? t('Tu proposes de travailler ensemble') : t('{name} propose de travailler ensemble', { name: de })}</p>
+    <div className="w-[280px] max-w-full overflow-hidden rounded-[18px] border border-line bg-white">
+      <div className="px-3.5 py-3">
+        <p className="text-[12px] font-medium text-ink-faint">{moi ? t('Tu invites le groupe à faire ce sujet') : t('{name} t’invite à faire ce sujet ensemble', { name: de })}</p>
         <p className="mt-1 text-[15px] font-semibold leading-snug text-ink">{c.title}</p>
         <p className="mt-0.5 text-[12.5px] text-ink-soft">{[t(TYPES[c.type] ?? 'Contenu'), c.level, c.chapter].filter(Boolean).join(' · ')}</p>
       </div>
       <Link to={`${c.url}?salle=${conversation}`}
-        className="flex min-h-11 items-center justify-center gap-2 border-t border-line bg-brand-soft text-[13.5px] font-semibold text-brand-hover hover:bg-[#dcefe4]">
-        <Users className="h-4 w-4" aria-hidden /> {t('Ouvrir ensemble')}
+        className="flex min-h-10 items-center justify-center gap-2 bg-brand text-[13.5px] font-semibold text-white hover:bg-brand-hover">
+        <Users className="h-4 w-4" aria-hidden /> {moi ? t('Ouvrir le sujet') : t('Rejoindre')}
       </Link>
     </div>
   );
@@ -132,16 +132,20 @@ export const Bulle: React.FC<{
   const envoi = !!m.client_id && !m.echec && m.id < 0;
   const carte = !m.supprime && ['partage', 'image', 'vocal', 'defi', 'resultat'].includes(m.type);
   const legende = !m.supprime && m.texte && (m.type === 'partage' || m.type === 'image' || m.type === 'resultat');
+  // Coins : arrondis, sauf du côté de l'auteur entre deux messages qui se suivent.
+  const coins = moi
+    ? `${debutGroupe ? '' : 'rounded-se-[6px]'} ${finGroupe ? '' : 'rounded-ee-[6px]'}`
+    : `${debutGroupe ? '' : 'rounded-ss-[6px]'} ${finGroupe ? '' : 'rounded-es-[6px]'}`;
   const bulleTexte = (texte: string) => (
     <div dir="auto" title={heure(m.created_at)}
-      className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14.5px] leading-relaxed ${
+      className={`whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-[7px] text-[14.5px] leading-[1.45] ${coins} ${
         m.supprime ? 'border border-dashed border-line bg-transparent italic text-ink-faint'
-          : moi ? 'bg-brand-soft text-ink' : 'border border-line bg-white text-ink'} ${envoi ? 'opacity-60' : ''}`}>
+          : moi ? 'bg-brand text-white' : 'bg-[#f2f1ee] text-ink'} ${envoi ? 'opacity-60' : ''}`}>
       {m.supprime ? t('Message supprimé') : <MathText text={texte} />}
     </div>
   );
   return (
-    <div className={`group/b flex items-end gap-2 ${moi ? 'flex-row-reverse' : ''} ${debutGroupe ? 'mt-3' : 'mt-0.5'}`}>
+    <div className={`group/b flex items-end gap-2 ${moi ? 'flex-row-reverse' : ''} ${debutGroupe ? 'mt-3' : 'mt-[3px]'}`}>
       {!moi && groupe && (
         <span className="w-8 shrink-0">{finGroupe && auteur && <Avatar user={{ username: auteur.username, avatar: auteur.avatar ?? null }} size={32} />}</span>
       )}
@@ -163,7 +167,7 @@ export const Bulle: React.FC<{
         ) : bulleTexte(m.texte)}
         {!m.supprime && m.id > 0 && <Reactions m={m} moi={moiId} membres={membres} peut={peutReagir} />}
         {(finGroupe || m.echec) && (
-          <p className="fd-nums mt-0.5 flex items-center gap-1.5 px-1 text-[11.5px] text-ink-faint">
+          <p className="fd-nums mt-1 flex items-center gap-1.5 px-1.5 text-[11px] text-ink-faint">
             {m.echec ? (
               <button type="button" onClick={onReessayer} className="font-medium text-[#a23b34] hover:underline">{t('Non envoyé · Réessayer')}</button>
             ) : envoi ? t('Envoi…') : (
@@ -205,7 +209,9 @@ export const Bulle: React.FC<{
 export const ChoixContacts: React.FC<{
   open: boolean; onClose: () => void; titre: string; action: string; exclure?: number[]; max?: number;
   avecTitre?: boolean; onValider: (noms: string[], titre: string) => Promise<void>;
-}> = ({ open, onClose, titre, action, exclure = [], max = 5, avecTitre = false, onValider }) => {
+  /** Explication au-dessus de la liste (travail à plusieurs : ce qui va se passer). */
+  aide?: React.ReactNode; sousTitre?: string;
+}> = ({ open, onClose, titre, action, exclure = [], max = 5, avecTitre = false, onValider, aide, sousTitre }) => {
   const id = useId();
   const [q, setQ] = useState('');
   const [contacts, setContacts] = useState<Membre[] | null>(null);
@@ -228,7 +234,8 @@ export const ChoixContacts: React.FC<{
   };
   return (
     <ModalShell open={open} onClose={onClose} title={titre} labelId={id} onSubmit={valider}
-      subtitle={t('Tu peux écrire aux membres que tu suis et qui te suivent.')}>
+      subtitle={sousTitre ?? t('Tu peux écrire aux membres que tu suis et qui te suivent.')}>
+      {aide}
       <label className="relative block">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Rechercher un nom ou un pseudo')} aria-label={t('Rechercher un nom ou un pseudo')}

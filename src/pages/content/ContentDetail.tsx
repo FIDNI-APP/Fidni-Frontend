@@ -838,7 +838,15 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
       {MESSAGERIE_ACTIVE && isAuthenticated && <EnvoyerAmi envoi={aEnvoyer} onClose={() => setAEnvoyer(null)} />}
       {/* Travailler à plusieurs : choisir des abonnés mutuels, puis la salle s'ouvre ici. */}
       {MESSAGERIE_ACTIVE && isAuthenticated && (
-        <ChoixContacts open={choixGroupe} onClose={() => setChoixGroupe(false)} titre={t('Travailler à plusieurs')} action={t('Inviter')}
+        <ChoixContacts open={choixGroupe} onClose={() => setChoixGroupe(false)} titre={t('Faire ce sujet avec des amis')} action={t('Inviter')}
+          sousTitre={t('Choisis jusqu’à 5 amis (vous vous suivez tous les deux).')}
+          aide={(
+            <ol className="mb-4 space-y-2 rounded-xl bg-[#f7f6f3] p-3.5 text-[13.5px] leading-snug text-ink">
+              {[t('Chacun fait le sujet sur sa propre feuille.'), t('Vous voyez à quelle question est chacun.'), t('Vous discutez ou vous vous appelez à côté.')].map((x, i) => (
+                <li key={i} className="flex gap-2.5"><span className="fd-nums inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11.5px] font-semibold text-white">{i + 1}</span>{x}</li>
+              ))}
+            </ol>
+          )}
           onValider={async (noms) => {
             try {
               const c = await messagerieApi.creer(noms, { contenu: content.id, groupe: true });

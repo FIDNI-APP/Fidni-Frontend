@@ -210,8 +210,8 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
             </button>
           )}
           {onTogether && (
-            <button type="button" onClick={onTogether} data-tour="detail-plusieurs" aria-label={t('Travailler à plusieurs')} title={t('Travailler à plusieurs')} className={headBtn}>
-              <Users className="h-4 w-4" /> <span className="hidden sm:inline">{t('À plusieurs')}</span>
+            <button type="button" onClick={onTogether} data-tour="detail-plusieurs" aria-label={t('Faire ce sujet avec des amis')} title={t('Faire ce sujet avec des amis')} className={headBtn}>
+              <Users className="h-4 w-4" /> <span className="hidden sm:inline">{t('Avec des amis')}</span>
             </button>
           )}
           {onPrint && (

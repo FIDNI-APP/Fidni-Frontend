@@ -304,7 +304,7 @@ export const Fil: React.FC<{
           {conv.contenu && !appelSansMoi && (
             <>
               <span className="min-w-0 flex-1 truncate text-[13px] text-ink-soft">{t('Sujet :')} <b className="font-semibold text-ink">{conv.contenu.title}</b></span>
-              <Link to={`${conv.contenu.url}?salle=${id}`} className="fd-btn-ghost min-h-9 px-3 text-[13px]"><Users className="h-4 w-4" /> {t('Ouvrir ensemble')}</Link>
+              <Link to={`${conv.contenu.url}?salle=${id}`} className="fd-btn-primary min-h-9 px-3 text-[13px]"><Users className="h-4 w-4" /> {t('Rejoindre')}</Link>
             </>
           )}
         </div>
@@ -349,7 +349,7 @@ export const Fil: React.FC<{
       {conv.lecture_seule ? (
         <p className="border-t border-line bg-[#fbfaf7] px-4 py-3 text-center text-[13px] text-ink-soft">{t(conv.lecture_seule)}</p>
       ) : (
-        <Composer conversation={id} minuteur={conv.minuteur} compact={compact} onEnvoye={ajouterMessage} onMinuteur={charger}
+        <Composer conversation={id} compact={compact} onEnvoye={ajouterMessage}
           onTexte={(v) => void envoyer(v)} onTape={() => tempsReel.envoyer({ type: 'tape', conversation: id })} />
       )}
 

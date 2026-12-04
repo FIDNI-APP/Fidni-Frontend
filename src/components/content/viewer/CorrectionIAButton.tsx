@@ -76,7 +76,7 @@ export const CorrectionIAButton: React.FC<{ contentId: number | string; enabled:
       <div aria-hidden className="h-16 md:hidden" />
       {!ouvert && (
         <button type="button" onClick={() => setOuvert(true)} data-tour="correction-ia"
-          className="fixed bottom-[calc(var(--fd-tabbar-h,0px)+12px)] end-3 z-[45] inline-flex min-h-12 items-center gap-2 rounded-full bg-brand ps-2 pe-4 text-white shadow-[0_10px_28px_rgba(26,122,74,.38)] transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.97] print:hidden md:bottom-6 md:end-6 md:gap-2.5 md:ps-4 md:pe-5 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:bg-brand-hover">
+          className="fixed bottom-[calc(var(--fd-tabbar-h,0px)+12px)] end-[calc(var(--fd-chat-w,0px)+12px)] z-[45] inline-flex min-h-12 items-center gap-2 rounded-full bg-brand ps-2 pe-4 text-white shadow-[0_10px_28px_rgba(26,122,74,.38)] transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 active:scale-[.97] print:hidden md:bottom-6 md:end-[calc(var(--fd-chat-w,0px)+24px)] md:gap-2.5 md:ps-4 md:pe-5 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:bg-brand-hover">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15"><ScanText className="h-[18px] w-[18px]" aria-hidden /></span>
           <span className="text-start leading-tight">
             <span className="block text-[14px] font-semibold">{t('Corriger ma copie')}</span>

@@ -1,16 +1,17 @@
 /**
  * Zone d'écriture du chat (04/12/2026) : le texte (formules entre $ $), et le bouton « + » pour le reste :
- * photo d'un brouillon, formule (MiniMath), contenu du site, défi, résultat, réviser ensemble. Le micro enregistre
- * une note vocale (2 minutes au plus) quand le champ est vide.
+ * photo d'un brouillon, formule (MiniMath), contenu du site, défi. Le micro enregistre une note vocale (2 minutes au
+ * plus) quand le champ est vide. « Partager un résultat » et « Réviser ensemble » retirés le 04/12/2026 (Natsu : pas
+ * d'utilité) ; les anciens messages de ce type s'affichent toujours.
  */
 import React, { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
-  BookOpen, Camera, Loader2, Mic, Plus, SendHorizontal, Sigma, Swords, Timer, Trash2, Trophy,
+  BookOpen, Camera, Loader2, Mic, Plus, SendHorizontal, Sigma, Swords, Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { ModalShell } from '@/components/enregistrements/ModalShell';
-import { messagerieApi, raisonRefus, type Message, type Minuteur, type Resultat } from '@/lib/api/messagerieApi';
+import { messagerieApi, raisonRefus, type Message } from '@/lib/api/messagerieApi';
 import { ChoixPartage } from './ChoixPartage';
 import { t } from '@/i18n';
 
@@ -114,54 +115,18 @@ const ChoixDefi: React.FC<{ open: boolean; onClose: () => void; conversation: nu
   );
 };
 
-/** Partager un de ses résultats, choisi dans la liste (jamais une note sans son choix). */
-const ChoixResultat: React.FC<{ open: boolean; onClose: () => void; conversation: number; onEnvoye: (m: Message) => void }> = ({ open, onClose, conversation, onEnvoye }) => {
-  const id = useId();
-  const [liste, setListe] = useState<Resultat[] | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    setListe(null);
-    messagerieApi.mesResultats().then((r) => setListe(r.results)).catch(() => setListe([]));
-  }, [open]);
-  const libelle = (r: Resultat) => (r.genre === 'defi' ? t('Défi du jour trouvé')
-    : r.genre === 'serie' ? t('{n} défis d’affilée', { n: r.jours ?? 0 })
-      : `${r.chapitre} · ${r.score}/${r.max}`);
-  const envoyer = async (r: Resultat) => {
-    try { onEnvoye(await messagerieApi.partagerResultat(conversation, r)); onClose(); } catch (e) { toast.error(raisonRefus(e, t('Envoi impossible pour le moment.'))); }
-  };
-  return (
-    <ModalShell open={open} onClose={onClose} title={t('Partager un résultat')} labelId={id} subtitle={t('Seulement celui que tu choisis.')}>
-      <div className="max-h-[50vh] overflow-y-auto rounded-xl border border-line">
-        {liste === null ? <p className="flex justify-center py-6"><Loader2 className="h-4 w-4 animate-spin text-ink-faint" /></p>
-          : liste.length === 0 ? <p className="px-3 py-6 text-center text-[13px] text-ink-soft">{t('Fais un quiz ou le défi du jour : ton résultat pourra être partagé ici.')}</p>
-            : liste.map((r) => (
-              <button key={`${r.genre}-${r.id}`} type="button" onClick={() => void envoyer(r)}
-                className="flex min-h-11 w-full items-center gap-3 px-3 text-start text-[14px] text-ink hover:bg-[#f7f6f3]">
-                <Trophy className="h-4 w-4 shrink-0 text-gold" aria-hidden />
-                <span className="fd-nums min-w-0 flex-1 truncate">{libelle(r)}</span>
-                {r.genre === 'quiz' && r.type === 'approfondissement' && <span className="text-[11.5px] text-ink-faint">{t('approfondissement')}</span>}
-              </button>
-            ))}
-      </div>
-    </ModalShell>
-  );
-};
-
 export const Composer: React.FC<{
   conversation: number;
-  minuteur: Minuteur | null;
   onTexte: (texte: string) => void;
   onEnvoye: (m: Message) => void;
   onTape: () => void;
-  /** Minuteur lancé : la conversation est relue (sans attendre le temps réel). */
-  onMinuteur?: () => void;
   /** Panneau étroit : menu « + » ouvert vers le haut, champ plus bas. */
   compact?: boolean;
-}> = ({ conversation, minuteur, onTexte, onEnvoye, onTape, onMinuteur, compact = false }) => {
+}> = ({ conversation, onTexte, onEnvoye, onTape, compact = false }) => {
   const [texte, setTexte] = useState('');
   const [menu, setMenu] = useState(false);
   const [envoi, setEnvoi] = useState(false);
-  const [dialogue, setDialogue] = useState<'partage' | 'defi' | 'resultat' | 'formule' | null>(null);
+  const [dialogue, setDialogue] = useState<'partage' | 'defi' | 'formule' | null>(null);
   const champ = useRef<HTMLTextAreaElement>(null);
   const plus = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLInputElement>(null);
@@ -202,16 +167,9 @@ export const Composer: React.FC<{
     setTexte(v.slice(0, 2000));
     requestAnimationFrame(() => { c?.focus(); c?.setSelectionRange(a + f.length, a + f.length); });
   };
-  const reviser = async () => {
-    try {
-      await messagerieApi.minuteur(conversation, 'lancer', 25, 5);
-      onMinuteur?.();
-    } catch (e) { toast.error(raisonRefus(e, t('Action impossible pour le moment.'))); }
-  };
-
   const choisir = (f: () => void) => () => { setMenu(false); f(); };
   const item = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-[14px] font-medium text-ink hover:bg-[#f7f6f3]';
-  const rond = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors';
+  const rond = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors';
 
   if (vocal.enCours) {
     return (
@@ -220,7 +178,7 @@ export const Composer: React.FC<{
           <Trash2 className="h-5 w-5" />
         </button>
         <span className="flex min-h-11 flex-1 items-center gap-2.5 rounded-2xl border border-line bg-paper px-3.5">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#a23b34]" aria-hidden />
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#a23b34] motion-reduce:animate-none" aria-hidden />
           <span className="fd-nums text-[14px] font-semibold text-ink">{Math.floor(vocal.secondes / 60)}:{String(Math.floor(vocal.secondes % 60)).padStart(2, '0')}</span>
           <span className="truncate text-[12.5px] text-ink-faint">{t('2 minutes au plus')}</span>
         </span>
@@ -233,10 +191,10 @@ export const Composer: React.FC<{
 
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); soumettre(); }} className={`flex items-end gap-1.5 border-t border-line ${compact ? 'px-2 py-2' : 'px-3 py-2.5 sm:px-4'}`}>
+      <form onSubmit={(e) => { e.preventDefault(); soumettre(); }} className={`flex items-end gap-1 border-t border-line bg-white ${compact ? 'px-2 py-2' : 'px-3 py-2.5 sm:px-4'}`}>
         <div ref={plus}>
           <button type="button" onClick={() => setMenu((v) => !v)} aria-label={t('Ajouter')} aria-haspopup="menu" aria-expanded={menu} title={t('Photo, formule, contenu, défi…')}
-            className={`${rond} border border-line bg-white text-ink-soft hover:border-ink/30 hover:text-ink ${menu ? 'border-brand text-brand' : ''}`}>
+            className={`${rond} text-ink-soft hover:bg-[#f2f1ee] hover:text-ink ${menu ? 'bg-[#f2f1ee] text-ink' : ''}`}>
             {envoi ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className={`h-5 w-5 transition-transform ${menu ? 'rotate-45' : ''}`} />}
           </button>
           <FloatingPanel anchorRef={plus} open={menu} onClose={() => setMenu(false)} placement="top-start" offset={8} role="menu"
@@ -246,10 +204,6 @@ export const Composer: React.FC<{
             <button type="button" role="menuitem" onClick={choisir(() => setDialogue('partage'))} className={item}><BookOpen className="h-[18px] w-[18px] text-ink-soft" /> {t('Leçon, exercice, théorème…')}</button>
             <div className="my-1 border-t border-line" />
             <button type="button" role="menuitem" onClick={choisir(() => setDialogue('defi'))} className={item}><Swords className="h-[18px] w-[18px] text-gold" /> {t('Lancer un défi')}</button>
-            <button type="button" role="menuitem" onClick={choisir(() => setDialogue('resultat'))} className={item}><Trophy className="h-[18px] w-[18px] text-gold" /> {t('Partager un résultat')}</button>
-            {!minuteur && (
-              <button type="button" role="menuitem" onClick={choisir(() => void reviser())} className={item}><Timer className="h-[18px] w-[18px] text-brand" /> {t('Réviser ensemble (25 min)')}</button>
-            )}
           </FloatingPanel>
         </div>
         <input ref={photo} type="file" accept="image/*" hidden onChange={(e) => {
@@ -265,14 +219,14 @@ export const Composer: React.FC<{
             }
           }}
           placeholder={t('Écris un message…')} title={t('Formules entre $ $, par exemple $x^2$')} aria-label={t('Message')} dir="auto"
-          className="max-h-[150px] min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-paper px-3.5 py-2.5 text-[14.5px] leading-snug focus:border-brand focus:bg-white focus:outline-none" />
+          className="max-h-[150px] min-h-10 min-w-0 flex-1 resize-none rounded-[20px] border border-transparent bg-[#f2f1ee] px-4 py-[9px] text-[14.5px] leading-snug placeholder:text-ink-faint focus:border-line focus:bg-white focus:outline-none" />
         {texte.trim() ? (
           <button type="submit" aria-label={t('Envoyer')} className={`${rond} bg-brand text-white hover:bg-brand-hover`}>
             <SendHorizontal className="h-5 w-5 rtl:rotate-180" />
           </button>
         ) : (
           <button type="button" onClick={() => void vocal.demarrer()} disabled={envoi} aria-label={t('Note vocale')} title={t('Note vocale (2 min au plus)')}
-            className={`${rond} border border-line bg-white text-ink-soft hover:border-ink/30 hover:text-ink disabled:opacity-50`}>
+            className={`${rond} text-ink-soft hover:bg-[#f2f1ee] hover:text-ink disabled:opacity-50`}>
             <Mic className="h-5 w-5" />
           </button>
         )}
@@ -283,7 +237,6 @@ export const Composer: React.FC<{
           try { onEnvoye(await messagerieApi.partager(conversation, p)); setDialogue(null); } catch (e) { toast.error(raisonRefus(e, t('Envoi impossible pour le moment.'))); }
         }} />
       <ChoixDefi open={dialogue === 'defi'} onClose={() => setDialogue(null)} conversation={conversation} onEnvoye={onEnvoye} />
-      <ChoixResultat open={dialogue === 'resultat'} onClose={() => setDialogue(null)} conversation={conversation} onEnvoye={onEnvoye} />
       {dialogue === 'formule' && (
         <Suspense fallback={null}>
           <MiniMathDialog mode="insert" onClose={() => setDialogue(null)} onSubmit={({ latex, display }) => { insererFormule(latex, display); setDialogue(null); }} />

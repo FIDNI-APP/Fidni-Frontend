@@ -118,7 +118,7 @@ export const SalleTravail: React.FC<{ conversation: number; contenu: number; moi
 
   if (erreur) {
     return (
-      <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] end-3 z-[60] flex items-center gap-2 rounded-2xl border border-line bg-white px-4 py-3 text-[13px] text-ink-soft shadow-[0_12px_32px_rgba(20,18,16,.14)] lg:bottom-5">
+      <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] end-[calc(var(--fd-chat-w,0px)+12px)] z-[60] flex items-center gap-2 rounded-2xl border border-line bg-white px-4 py-3 text-[13px] text-ink-soft shadow-[0_12px_32px_rgba(20,18,16,.14)] lg:bottom-5">
         {t('Cette salle de travail n’est pas accessible.')}
         <button type="button" onClick={onFermer} aria-label={t('Fermer')} className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#f2f1ee]"><X className="h-4 w-4" /></button>
       </div>
@@ -138,7 +138,7 @@ export const SalleTravail: React.FC<{ conversation: number; contenu: number; moi
   return (
     <aside aria-label={t('Travail à plusieurs')}
       className={`fixed z-[60] flex flex-col overflow-hidden border border-line bg-white shadow-[0_16px_44px_rgba(20,18,16,.16)]
-        inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] rounded-t-3xl lg:inset-x-auto lg:bottom-5 lg:end-5 lg:w-[340px] lg:rounded-3xl
+        inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] rounded-t-3xl lg:inset-x-auto lg:bottom-5 lg:end-[calc(var(--fd-chat-w,0px)+20px)] lg:w-[340px] lg:rounded-3xl
         ${ouvert ? 'max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]' : ''}`}>
       <div className="flex items-center gap-2 px-3 py-2.5">
         <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}
@@ -147,7 +147,7 @@ export const SalleTravail: React.FC<{ conversation: number; contenu: number; moi
             {conv.membres.slice(0, 4).map((x) => <Avatar key={x.id} user={{ username: x.username, avatar: x.avatar ?? null }} size={26} ring />)}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] font-semibold text-ink">{t('Travail à plusieurs')}</span>
+            <span className="block truncate text-[13.5px] font-semibold text-ink">{t('Avec des amis')}</span>
             <span className="block truncate text-[12px] text-ink-faint">
               {!bonSujet ? t('Cette salle est sur un autre sujet') : conv.appel ? t('Appel en cours') : t('{n} personnes', { n: conv.membres.length })}
             </span>
@@ -178,6 +178,9 @@ export const SalleTravail: React.FC<{ conversation: number; contenu: number; moi
 
           {onglet === 'groupe' ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
+              <p className="border-b border-line bg-[#f7f6f3] px-4 py-2.5 text-[12.5px] leading-snug text-ink-soft">
+                {t('Chacun fait le sujet sur sa feuille. Ici, tu vois où en est chacun.')}
+              </p>
               <ul className="divide-y divide-line">
                 {conv.membres.map((x) => {
                   const n = x.question ? numero(x.question) : null;
@@ -189,10 +192,10 @@ export const SalleTravail: React.FC<{ conversation: number; contenu: number; moi
                           {x.id === moi ? t('Toi') : nomAffiche(x)}
                           {dansAppel.has(x.id) && <Phone className="h-3.5 w-3.5 text-brand" aria-label={t('dans l’appel')} />}
                         </span>
-                        <span className="block text-[12.5px] text-ink-faint">{n ? t('Question {n}', { n }) : t('Pas encore sur la feuille')}</span>
+                        <span className="block text-[12.5px] text-ink-faint">{n ? t('Question {n}', { n }) : x.id === moi ? t('Descends sur la feuille') : t('Pas encore là')}</span>
                       </span>
                       {x.id !== moi && n && (
-                        <button type="button" onClick={() => aller(x.question)} className="fd-btn-ghost min-h-9 px-2.5 text-[12.5px]">{t('Aller voir')}</button>
+                        <button type="button" onClick={() => aller(x.question)} className="fd-btn-ghost min-h-9 px-2.5 text-[12.5px]">{t('Voir sa question')}</button>
                       )}
                     </li>
                   );

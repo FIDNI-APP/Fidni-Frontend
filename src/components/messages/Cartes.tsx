@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, Lightbulb, Pause, Phone, Play, Sigma, Swords, Timer, Trophy, X } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Lightbulb, Pause, Phone, Play, Sigma, Swords, Timer, Trophy, X } from 'lucide-react';
 import { MathText } from '@/components/skilliq/MathText';
 import {
   lienFichier, messagerieApi, type LigneDefi, type Membre, type Message, type Minuteur,
@@ -15,8 +15,11 @@ import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
 const TYPES: Record<string, string> = { exercise: 'Exercice', exam: 'Devoir', lesson: 'Leçon' };
-const carte = 'w-[min(100%,320px)] overflow-hidden rounded-2xl border border-line bg-white text-start';
-const pied = 'flex min-h-10 items-center justify-center gap-2 border-t border-line text-[13px] font-semibold text-brand-hover hover:bg-brand-soft';
+const carte = 'w-[280px] max-w-full overflow-hidden rounded-[18px] border border-line bg-white text-start';
+const pied = 'flex min-h-10 items-center justify-between gap-2 border-t border-line px-3.5 text-[13px] font-semibold text-brand-hover hover:bg-[#f7f6f3]';
+const Pied: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <>{children}<ChevronRight className="h-4 w-4 shrink-0 text-ink-faint rtl:rotate-180" aria-hidden /></>
+);
 
 /** Leçon, exercice, devoir, question précise, théorème ou astuce. */
 export const CartePartage: React.FC<{ m: Message }> = ({ m }) => {
@@ -67,7 +70,7 @@ export const CartePartage: React.FC<{ m: Message }> = ({ m }) => {
           </div>
         )}
       </div>
-      <span className={pied}>{question ? t('Voir la question') : t('Ouvrir')}</span>
+      <span className={pied}><Pied>{question ? t('Voir la question') : t('Ouvrir')}</Pied></span>
     </Link>
   );
 };
@@ -82,7 +85,7 @@ export const CarteImage: React.FC<{ m: Message }> = ({ m }) => {
   return (
     <>
       <button type="button" onClick={() => setGrand(true)} aria-label={t('Voir la photo en grand')}
-        className="block overflow-hidden rounded-2xl border border-line bg-[#f2f1ee]" style={{ width: 'min(100%, 260px)', aspectRatio: `${l} / ${h}` }}>
+        className="block overflow-hidden rounded-[18px] bg-[#f2f1ee]" style={{ width: 'min(100%, 260px)', aspectRatio: `${l} / ${h}` }}>
         <img src={url} alt={m.texte || t('Photo')} loading="lazy" className="h-full w-full object-cover" />
       </button>
       {grand && (
@@ -115,17 +118,17 @@ export const CarteVocal: React.FC<{ m: Message; moi: boolean }> = ({ m, moi }) =
     if (a.paused) void a.play(); else a.pause();
   };
   return (
-    <div className={`flex w-[min(100%,260px)] items-center gap-2.5 rounded-2xl px-2.5 py-2 ${moi ? 'bg-brand-soft' : 'border border-line bg-white'}`}>
+    <div className={`flex w-[min(100%,260px)] items-center gap-2.5 rounded-[18px] px-2 py-2 ${moi ? 'bg-brand text-white' : 'bg-[#f2f1ee] text-ink'}`}>
       <audio ref={audio} src={url} preload="none" onPlay={() => setJoue(true)} onPause={() => setJoue(false)}
         onEnded={() => { setJoue(false); setPos(0); }} onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)} />
       <button type="button" onClick={basculer} aria-label={joue ? t('Pause') : t('Écouter')}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:bg-brand-hover">
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${moi ? 'bg-white text-brand hover:bg-white/90' : 'bg-brand text-white hover:bg-brand-hover'}`}>
         {joue ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-[1px]" />}
       </button>
-      <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#dcd8cf]" aria-hidden>
-        <span className="absolute inset-y-0 start-0 rounded-full bg-brand" style={{ width: `${duree ? Math.min(100, (pos / duree) * 100) : 0}%` }} />
+      <span className={`relative h-1 flex-1 overflow-hidden rounded-full ${moi ? 'bg-white/35' : 'bg-[#dcd8cf]'}`} aria-hidden>
+        <span className={`absolute inset-y-0 start-0 rounded-full ${moi ? 'bg-white' : 'bg-brand'}`} style={{ width: `${duree ? Math.min(100, (pos / duree) * 100) : 0}%` }} />
       </span>
-      <span className="fd-nums w-9 shrink-0 text-end text-[12px] text-ink-soft">{mmss(joue || pos ? pos : duree)}</span>
+      <span className={`fd-nums w-9 shrink-0 text-end text-[12px] ${moi ? 'text-white/85' : 'text-ink-soft'}`}>{mmss(joue || pos ? pos : duree)}</span>
     </div>
   );
 };
@@ -180,7 +183,7 @@ export const CarteDefi: React.FC<{ m: Message; membres: Membre[]; moi: number }>
           <p className="mt-1.5 text-[11.5px] text-ink-faint">{t('Finis-le pour voir les résultats des autres.')}</p>
         )}
       </div>
-      {moiLigne?.etat !== 'fini' && <Link to={d.url ?? '/defis'} className={pied}>{t('Relever le défi')}</Link>}
+      {moiLigne?.etat !== 'fini' && <Link to={d.url ?? '/defis'} className={pied}><Pied>{t('Relever le défi')}</Pied></Link>}
     </div>
   );
 };
