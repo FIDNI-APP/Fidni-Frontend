@@ -77,7 +77,7 @@ export interface Message {
     url?: string; largeur?: number; hauteur?: number; mime?: string;
     /** Partage, défi, résultat : lus avec les types Partage, DonneesDefi, Resultat selon `type`. */
     genre?: string;
-    numero?: string; extrait?: string; theoreme?: Partage['theoreme']; astuce?: Partage['astuce'];
+    numero?: string; extrait?: string; theoreme?: Partage['theoreme']; astuce?: Partage['astuce']; liste?: Partage['liste'];
     date?: string; titre?: string; theme?: string; difficulte?: string;
     chapitre?: { id: number; nom: string } | string; niveau?: { id: number; nom: string } | null; type?: string;
     essais?: number; jours?: number; score?: number; max?: number;
