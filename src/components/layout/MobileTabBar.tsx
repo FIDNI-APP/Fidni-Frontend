@@ -21,7 +21,7 @@ import { trackAction } from '@/lib/usage';
 import { useQuizNouveau } from '@/components/skilliq/annonce';
 import { TABBAR_VAR, sectionHome, useDefiMenu, useMobileTabBarVisible } from './nav';
 import { t } from '@/i18n';
-import { MESSAGERIE_ACTIVE } from '@/lib/features';
+import { BOITE_ACTIVE, MESSAGERIE_ACTIVE } from '@/lib/features';
 import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
 import { chatDock, useChatDock } from '@/components/messages/etatChat';
 
@@ -49,7 +49,7 @@ export const MobileTabBar: React.FC<{ menuOpen: boolean; onOpenMenu: () => void 
   // Messages (04/12/2026) : le chat s'ouvre en plein écran, sans quitter la page.
   const messagerie = useMessagerieFacultative();
   const chat = useChatDock();
-  const avecChat = MESSAGERIE_ACTIVE && isAuthenticated && !pathname.startsWith('/messages');
+  const avecChat = BOITE_ACTIVE && isAuthenticated && !pathname.startsWith('/messages');
 
   // Hauteur publiée pour les éléments fixés en bas (0 sur ordinateur : la barre y est masquée).
   useEffect(() => {
@@ -133,7 +133,7 @@ export const MobileTabBar: React.FC<{ menuOpen: boolean; onOpenMenu: () => void 
                   </span>
                 )}
               </span>
-              <span>{t('Messages')}</span>
+              <span>{(MESSAGERIE_ACTIVE ? t('Messages') : t('Échanges'))}</span>
             </button>
           </li>
         )}

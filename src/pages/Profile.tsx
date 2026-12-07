@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { MESSAGERIE_ACTIVE } from '@/lib/features';
+import { BOITE_ACTIVE, MESSAGERIE_ACTIVE } from '@/lib/features';
 import { chatDock } from '@/components/messages/etatChat';
 import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
 import { messagerieApi, raisonRefus } from '@/lib/api/messagerieApi';
@@ -51,13 +51,13 @@ const TABS: Record<'student' | 'teacher', { key: TabId; label: string }[]> = {
   student: [
     { key: 'overview', label: 'Profil' },
     { key: 'progress', label: 'Réussis / à revoir' },
-    { key: 'messages', label: MESSAGERIE_ACTIVE ? 'Messages de l’équipe' : 'Messages' },
+    { key: 'messages', label: BOITE_ACTIVE ? 'Messages de l’équipe' : 'Messages' },
     { key: 'settings', label: 'Paramètres' },
   ],
   teacher: [
     { key: 'overview', label: 'Profil' },
     { key: 'students', label: 'Mes élèves' },
-    { key: 'messages', label: MESSAGERIE_ACTIVE ? 'Messages de l’équipe' : 'Messages' },
+    { key: 'messages', label: BOITE_ACTIVE ? 'Messages de l’équipe' : 'Messages' },
     { key: 'settings', label: 'Paramètres' },
   ],
 };
@@ -169,6 +169,14 @@ const ActionsContact: React.FC<{ username: string }> = ({ username }) => {
     }
   };
   const icone = 'inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-ink-soft transition-colors hover:text-ink disabled:opacity-40';
+  // Échanges seuls (04/12/2026) : ni écriture ni appel, on ouvre le fil de ce qu'on s'est envoyé.
+  if (!MESSAGERIE_ACTIVE) {
+    return (
+      <button type="button" onClick={() => void ecrire()} className="fd-btn-ghost min-h-10">
+        <MessageCircle className="h-4 w-4" /> {t('Échanges')}
+      </button>
+    );
+  }
   return (
     <>
       <button type="button" onClick={() => void ecrire()} className="fd-btn-ghost min-h-10">
@@ -459,7 +467,7 @@ export const ProfilePage: React.FC = () => {
                         abonnes: x.abonnes + (s === 'accepte' ? 1 : x.relation.abonne === 'accepte' && !s ? -1 : 0),
                       }))} />
                   )}
-                  {MESSAGERIE_ACTIVE && pub?.relation.peut_ecrire && <ActionsContact username={name} />}
+                  {BOITE_ACTIVE && pub?.relation.peut_ecrire && <ActionsContact username={name} />}
                   {pub?.relation.connecte && (
                     <MenuMembre username={name} bloque={pub.relation.bloque}
                       onChange={(b) => majPub((x) => ({ ...x, relation: { ...x.relation, bloque: b, abonne: b ? null : x.relation.abonne } }))} />
@@ -470,9 +478,10 @@ export const ProfilePage: React.FC = () => {
             </div>
           </div>
 
-          {MESSAGERIE_ACTIVE && !isOwner && pub?.relation.connecte && !pub.relation.bloque && !pub.relation.peut_ecrire && (
+          {BOITE_ACTIVE && !isOwner && pub?.relation.connecte && !pub.relation.bloque && !pub.relation.peut_ecrire && (
             <p className="mt-3 text-[12.5px] text-ink-faint">
-              {pub.relation.abonne === 'accepte'
+              {!MESSAGERIE_ACTIVE ? t('Suivez-vous tous les deux pour vous envoyer des exercices et des défis.')
+                : pub.relation.abonne === 'accepte'
                 ? t('Quand {name} te suivra aussi, vous pourrez vous écrire et vous appeler.', { name })
                 : pub.relation.abonne === 'en_attente'
                   ? t('Ta demande est en attente. Une fois acceptée, et si {name} te suit, vous pourrez vous écrire.', { name })

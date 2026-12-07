@@ -30,6 +30,17 @@ export function hasParcoursAccess(user: { is_superuser?: boolean; is_staff?: boo
 export const MESSAGERIE_ACTIVE = false as boolean;
 
 /**
+ * Échanges (04/12/2026, Natsu : « une interface qui ressemble à de la messagerie, mais où l'on ne peut pas écrire »,
+ * pour retrouver ce qu'un ami nous a envoyé il y a 5 mois) : la boîte de la messagerie (rail à droite, onglet du bas
+ * sur téléphone, /messages) sans texte, photo, vocal ni appel. On n'y fait que deux gestes : envoyer un contenu,
+ * lancer un défi ; chaque envoi « Envoyer à un ami » et chaque défi s'y range (le serveur refuse le reste).
+ */
+export const ECHANGES_ACTIF = true as boolean;
+
+/** La boîte des conversations est-elle montrée (échanges seuls, ou messagerie complète) ? */
+export const BOITE_ACTIVE: boolean = MESSAGERIE_ACTIVE || ECHANGES_ACTIF;
+
+/**
  * Entre amis, sans messagerie (04/12/2026) : « Envoyer à un ami » (un contenu ou une question), « Défier des amis »
  * (défi du jour, quiz d'un chapitre ; Membres › Défis) et « Avec des amis » sur un sujet (salle de travail), entre
  * abonnés mutuels, annoncés par la cloche (backend apps/messagerie/amis.py).

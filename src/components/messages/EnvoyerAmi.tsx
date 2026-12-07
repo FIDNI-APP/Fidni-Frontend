@@ -1,7 +1,7 @@
 /**
  * « Envoyer à un ami » (04/12/2026) : un contenu, ou une question précise, envoyé aux amis choisis (abonnés mutuels).
- * Sans messagerie : chacun le reçoit dans sa cloche, avec le lien vers le contenu ou la question
- * (backend apps/messagerie/amis.py, notification « envoi »).
+ * Sans écriture libre : la carte s'écrit dans les échanges avec chaque ami (le fil garde l'historique), avec le lien vers
+ * le contenu ou la question (backend apps/messagerie/amis.py, _dans_le_fil).
  */
 import React from 'react';
 import toast from 'react-hot-toast';
@@ -14,7 +14,7 @@ export interface AEnvoyer { genre: 'contenu' | 'question'; id: number; ancre?: s
 export const EnvoyerAmi: React.FC<{ envoi: AEnvoyer | null; onClose: () => void }> = ({ envoi, onClose }) => (
   <ChoixContacts open={!!envoi} onClose={onClose} action={t('Envoyer')}
     titre={envoi?.genre === 'question' ? t('Envoyer cette question') : t('Envoyer à un ami')}
-    sousTitre={t('Ils le recevront dans leurs notifications.')}
+    sousTitre={t('Ça reste dans vos échanges.')}
     onValider={async (noms) => {
       if (!envoi) return;
       try {

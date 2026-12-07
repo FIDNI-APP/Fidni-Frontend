@@ -258,5 +258,12 @@
   "t’envoie": "يرسل إليك",
   "t’invite à faire ensemble": "يدعوك للإنجاز معًا",
   "{s} / {m}": "{s} / {m}",
-  "Défis": "التحديات"
+  "Défis": "التحديات",
+  "Échanges": "التبادلات",
+  "Nouvel échange": "تبادل جديد",
+  "Suivez-vous tous les deux pour vous envoyer des exercices.": "تابعا بعضكما لتتبادلا التمارين.",
+  "Envoyer un exercice, une leçon, un théorème…": "إرسال تمرين أو درس أو مبرهنة…",
+  "Ça reste dans vos échanges.": "يبقى في تبادلاتكما.",
+  "Ce que vous vous envoyez reste ici.": "ما تتبادلانه يبقى هنا.",
+  "Suivez-vous tous les deux pour vous envoyer des exercices et des défis.": "تابعا بعضكما لتتبادلا التمارين والتحديات."
 }

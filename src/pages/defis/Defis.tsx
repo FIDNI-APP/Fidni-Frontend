@@ -23,7 +23,7 @@ const Erreur: React.FC<{ onRetry: () => void; texte: string }> = ({ onRetry, tex
 
 export const Defis: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
-  // Défier des amis (04/12/2026) : ils sont prévenus par la cloche, les résultats sont dans Membres › Défis.
+  // Défier des amis (04/12/2026) : le défi s'écrit dans les échanges avec chacun ; les résultats sont aussi dans Membres › Défis.
   const [defier, setDefier] = useState(false);
   const [defi, setDefi] = useState<Defi | null>(null);
   const [archives, setArchives] = useState<DefiArchive[] | null>(null);
@@ -58,7 +58,7 @@ export const Defis: React.FC = () => {
         ) : undefined} />
       {AMIS_ACTIF && isAuthenticated && (
         <ChoixContacts open={defier} onClose={() => setDefier(false)} titre={t('Défier des amis')} action={t('Défier')}
-          sousTitre={t('Ils reçoivent le défi dans leurs notifications.')}
+          sousTitre={t('Ça reste dans vos échanges.')}
           onValider={async (noms) => {
             try {
               await amisApi.defier(noms, { genre: 'jour' });
