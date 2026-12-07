@@ -41,6 +41,7 @@ export const PAGES: { pattern: string; label: string; group: string }[] = [
   { pattern: '/membres', label: 'Membres', group: 'Discussions' },
   { pattern: '/messages', label: 'Messages', group: 'Discussions' },
   { pattern: '/messages/:id', label: 'Une conversation', group: 'Discussions' },
+  { pattern: '/messages/liste/:id/pdf', label: 'Liste reçue : impression', group: 'Discussions' },
   { pattern: '/defis', label: 'Défi du jour', group: 'Mon espace' },
   { pattern: '/defis/:date', label: 'Défi précédent', group: 'Mon espace' },
   { pattern: '/astuces', label: 'Astuces', group: 'Mon espace' },

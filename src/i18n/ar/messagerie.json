@@ -265,5 +265,15 @@
   "Envoyer un exercice, une leçon, un théorème…": "إرسال تمرين أو درس أو مبرهنة…",
   "Ça reste dans vos échanges.": "يبقى في تبادلاتكما.",
   "Ce que vous vous envoyez reste ici.": "ما تتبادلانه يبقى هنا.",
-  "Suivez-vous tous les deux pour vous envoyer des exercices et des défis.": "تابعا بعضكما لتتبادلا التمارين والتحديات."
+  "Suivez-vous tous les deux pour vous envoyer des exercices et des défis.": "تابعا بعضكما لتتبادلا التمارين والتحديات.",
+  "1 exercice": "تمرين واحد",
+  "{n} devoirs": "{n} فروض",
+  "1 devoir": "فرض واحد",
+  "Déjà dans tes listes.": "موجودة مسبقًا في قوائمك.",
+  "Ajoutée à tes listes.": "أُضيفت إلى قوائمك.",
+  "et 1 autre": "وواحد آخر",
+  "Voir ma liste": "عرض قائمتي",
+  "Ajouter à mes listes": "إضافة إلى قوائمي",
+  "Tu n’as pas encore de liste avec des exercices.": "ليست لديك بعد قائمة فيها تمارين.",
+  "Envoyer cette liste": "إرسال هذه القائمة"
 }

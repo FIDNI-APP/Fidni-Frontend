@@ -572,6 +572,7 @@ function App() {
                     <Route path="/exercises/:id/pdf" element={<PaperExport source="content" />} />
                     <Route path="/exams/:id/pdf" element={<PaperExport source="content" />} />
                     <Route path="/revision-lists/:id/pdf" element={<PaperExport source="revision-list" />} />
+                    <Route path="/messages/liste/:id/pdf" element={BOITE_ACTIVE ? <PaperExport source="liste-recue" /> : <Navigate to="/" replace />} />
                     <Route path="/lessons/:id/pdf" element={<PaperExport source="content" />} />
                     <Route path="/notebooks/:id/pdf" element={<PaperExport source="notebook" />} />
                     <Route path="/pilotage/ia/:id/pdf" element={<PaperExport source="ia-draft" />} />

@@ -3,18 +3,19 @@
  * son numéro), un théorème, une astuce (quand la section est ouverte). Le serveur construit la carte.
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { BookOpen, Lightbulb, Loader2, Search, Sigma } from 'lucide-react';
+import { BookOpen, Lightbulb, ListChecks, Loader2, Search, Sigma } from 'lucide-react';
 import { ModalShell } from '@/components/enregistrements/ModalShell';
 import { searchContentTags, type ContentTag } from '@/lib/api/discussionsApi';
 import { getAstuces, getEtatAstuces, type Astuce } from '@/lib/api/astucesApi';
 import { api } from '@/lib/api/apiClient';
+import { getRevisionLists, type RevisionList } from '@/lib/api/revisionListApi';
 import { MathText } from '@/components/skilliq/MathText';
 import type { Partage } from '@/lib/api/messagerieApi';
 import { useAuth } from '@/contexts/AuthContext';
 import { t } from '@/i18n';
 
 type Choix = { genre: Partage['genre']; id: number | string };
-type Onglet = 'contenus' | 'theoremes' | 'astuces';
+type Onglet = 'contenus' | 'listes' | 'theoremes' | 'astuces';
 const TYPES: Record<string, string> = { exercise: 'Exercice', exam: 'Devoir', lesson: 'Leçon' };
 const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -29,6 +30,7 @@ export const ChoixPartage: React.FC<{ open: boolean; onClose: () => void; onChoi
   const [theoremes, setTheoremes] = useState<{ id: number; name: string }[] | null>(theoremesCache);
   const [astuces, setAstuces] = useState<Astuce[] | null>(null);
   const [astucesOuvertes, setAstucesOuvertes] = useState(false);
+  const [listes, setListes] = useState<RevisionList[] | null>(null);
   const [envoi, setEnvoi] = useState(false);
 
   useEffect(() => {
@@ -60,6 +62,17 @@ export const ChoixPartage: React.FC<{ open: boolean; onClose: () => void; onChoi
       .then((r) => setAstuces(r.astuces)).catch(() => setAstuces([]));
   }, [onglet, open, astuces, user]);
 
+  // Mes listes de révision (08/12/2026) : relues à chaque ouverture (on vient peut-être d'en créer une).
+  useEffect(() => {
+    if (!open || onglet !== 'listes') return;
+    setListes(null);
+    getRevisionLists().then((l) => setListes(l.filter((x) => x.item_count > 0))).catch(() => setListes([]));
+  }, [onglet, open]);
+  const lsFiltrees = useMemo(() => {
+    const v = sansAccents(q.trim());
+    return (listes ?? []).filter((x) => !v || sansAccents(x.name).includes(v));
+  }, [listes, q]);
+
   const thFiltres = useMemo(() => {
     const v = sansAccents(q.trim());
     return (theoremes ?? []).filter((x) => !v || sansAccents(x.name).includes(v)).slice(0, 40);
@@ -77,6 +90,7 @@ export const ChoixPartage: React.FC<{ open: boolean; onClose: () => void; onChoi
 
   const onglets: { id: Onglet; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'contenus', label: t('Contenus'), icon: BookOpen },
+    { id: 'listes', label: t('Mes listes'), icon: ListChecks },
     { id: 'theoremes', label: t('Théorèmes'), icon: Sigma },
     ...(astucesOuvertes ? [{ id: 'astuces' as Onglet, label: t('Astuces'), icon: Lightbulb }] : []),
   ];
@@ -85,7 +99,7 @@ export const ChoixPartage: React.FC<{ open: boolean; onClose: () => void; onChoi
   const charge = <p className="flex justify-center py-8"><Loader2 className="h-4 w-4 animate-spin text-ink-faint" /></p>;
 
   return (
-    <ModalShell open={open} onClose={onClose} title={t('Partager')} labelId={id}>
+    <ModalShell open={open} onClose={onClose} title={t('Envoyer')} labelId={id}>
       <div className="mb-3 flex gap-1 rounded-xl bg-[#f2f1ee] p-1" role="tablist">
         {onglets.map((o) => (
           <button key={o.id} type="button" role="tab" aria-selected={onglet === o.id} onClick={() => setOnglet(o.id)}
@@ -109,6 +123,17 @@ export const ChoixPartage: React.FC<{ open: boolean; onClose: () => void; onChoi
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium text-ink">{c.title}</span>
                   <span className="block truncate text-[12px] text-ink-faint">{[t(TYPES[c.type] ?? ''), c.level, c.chapter].filter(Boolean).join(' · ')}</span>
+                </span>
+              </button>
+            )))}
+        {onglet === 'listes' && (listes === null ? charge
+          : lsFiltrees.length === 0 ? vide(listes.length ? t('Aucun résultat.') : t('Tu n’as pas encore de liste avec des exercices.'))
+            : lsFiltrees.map((x) => (
+              <button key={x.id} type="button" disabled={envoi} onClick={() => void choisir({ genre: 'liste', id: x.id })} className={ligne}>
+                <ListChecks className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-medium text-ink">{x.name}</span>
+                  <span className="block truncate text-[12px] text-ink-faint">{x.item_count > 1 ? t('{n} exercices', { n: x.item_count }) : t('1 exercice')}</span>
                 </span>
               </button>
             )))}

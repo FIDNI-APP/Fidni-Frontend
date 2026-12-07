@@ -50,7 +50,7 @@ export function apercu(m: Message | null, moi: number, membres: Membre[]): strin
   }
   const type = ({
     image: t('Photo'), vocal: t('Note vocale'), defi: t('Défi'), resultat: t('Résultat'),
-    partage: m.donnees.contenu?.title ?? m.donnees.theoreme?.nom ?? m.donnees.astuce?.titre ?? t('Partage'),
+    partage: m.donnees.contenu?.title ?? m.donnees.theoreme?.nom ?? m.donnees.astuce?.titre ?? m.donnees.liste?.nom ?? t('Partage'),
   } as Record<string, string>)[m.type];
   const texte = type ? (m.texte ? `${type} · ${m.texte}` : type) : m.texte;
   return m.auteur === moi ? `${t('Toi')} : ${texte}` : texte;
@@ -157,7 +157,7 @@ export const Bulle: React.FC<{
           <CarteInvitation m={m} conversation={m.conversation} de={nomAffiche(auteur)} moi={moi} />
         ) : carte ? (
           <div className={`flex flex-col gap-1 ${moi ? 'items-end' : 'items-start'}`}>
-            {m.type === 'partage' && <CartePartage m={m} />}
+            {m.type === 'partage' && <CartePartage m={m} moi={moi} />}
             {m.type === 'image' && <CarteImage m={m} />}
             {m.type === 'vocal' && <CarteVocal m={m} moi={moi} />}
             {m.type === 'defi' && <CarteDefi m={m} membres={membres} moi={moiId} />}
