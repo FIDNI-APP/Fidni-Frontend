@@ -24,7 +24,7 @@ import {
 import type { ItemStatus } from '@/lib/api/revisionListApi';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, CheckCheck, Eye, EyeOff, FileDown, ListChecks, ListX,
-  PenLine, Pencil, Printer, RotateCcw, Trash2, WifiOff,
+  PenLine, Pencil, Printer, RotateCcw, Send, Trash2, WifiOff,
 } from 'lucide-react';
 import { Content } from '@/types';
 import { t, dateLocale } from '@/i18n';
@@ -42,6 +42,8 @@ import { assessablePaths } from '@/lib/utils/contentHelpers';
 import type { AssessmentStatus } from '@/types/content';
 import { trackAction } from '@/lib/usage';
 import { OrdreSerie } from '@/components/revision/OrdreSerie';
+import { EnvoyerAmi, type AEnvoyer } from '@/components/messages/EnvoyerAmi';
+import { AMIS_ACTIF } from '@/lib/features';
 
 type View = 'revision' | 'feuille';
 type Progress = Record<string, { status: AssessmentStatus; assessed_at?: string }>;
@@ -106,6 +108,8 @@ export const RevisionListDetail: React.FC = () => {
   // Liste absente (404) ou chargement impossible (réseau) : deux messages différents.
   const [loadError, setLoadError] = useState<'missing' | 'failed' | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  // Envoyer la liste à un ami (08/12/2026) : elle arrive dans vos échanges ; il peut l'imprimer ou l'ajouter à ses listes.
+  const [aEnvoyer, setAEnvoyer] = useState<AEnvoyer | null>(null);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   // « Modifier » : l'ordre des exercices (identifiants d'éléments), enregistré avec le nom (15/11/2026).
@@ -403,6 +407,13 @@ export const RevisionListDetail: React.FC = () => {
                   className={`${view === 'feuille' ? 'fd-btn-primary' : 'fd-btn-ghost'} min-h-10 disabled:cursor-not-allowed disabled:opacity-50`}>
                   <FileDown className="h-4 w-4" /> PDF
                 </button>
+                {AMIS_ACTIF && (
+                  <button type="button" onClick={() => setAEnvoyer({ genre: 'liste', id: list.id })} disabled={!items.length}
+                    className="fd-btn-ghost min-h-10 disabled:cursor-not-allowed disabled:opacity-50">
+                    <Send className="h-4 w-4" /> {t('Envoyer à un ami')}
+                  </button>
+                )}
+                {AMIS_ACTIF && <EnvoyerAmi envoi={aEnvoyer} onClose={() => setAEnvoyer(null)} />}
               </>
             )}>
             {/* Où en est la liste */}

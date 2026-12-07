@@ -31,12 +31,14 @@ export type TypeMessage = 'texte' | 'invitation' | 'appel' | 'systeme' | 'partag
 
 /** Carte d'un partage (04/12/2026), construite par le serveur. */
 export interface Partage {
-  genre: 'contenu' | 'question' | 'theoreme' | 'astuce';
+  genre: 'contenu' | 'question' | 'theoreme' | 'astuce' | 'liste';
   contenu?: ContenuTag;
   numero?: string;
   extrait?: string;
   theoreme?: { id: number; nom: string; niveau: string | null; chapitre: string | null; url: string };
   astuce?: { slug: string; titre: string; resume: string; niveau: string; chapitre: string; url: string };
+  /** Liste de révision (08/12/2026), figée à l'envoi : exercices et devoirs dans l'ordre. */
+  liste?: { nom: string; description: string; nb: number; devoirs?: number; contenus: number[]; apercu: string[]; chapitres: string[] };
 }
 
 /** Défi entre amis : le défi du jour ou le quiz d'un chapitre. */
@@ -150,6 +152,13 @@ export const messagerieApi = {
     api.post(`/messagerie/conversations/${id}/partager/`, p).then((r) => r.data as Message),
   defi: (id: number, p: { genre: 'jour' } | { genre: 'quiz'; chapitre: number; niveau?: number; type?: string }) =>
     api.post(`/messagerie/conversations/${id}/defi/`, p).then((r) => r.data as Message),
+  /** Liste de révision reçue : ses exercices en cartes complètes (impression). */
+  listeRecue: (messageId: number) => api.get(`/messagerie/messages/${messageId}/liste/`)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .then((r) => r.data as { id: number; nom: string; description: string; items: any[] }),
+  /** Ajoute la liste reçue à ses listes de révision (copie à soi ; `deja` : déjà ajoutée). */
+  ajouterListe: (messageId: number) => api.post(`/messagerie/messages/${messageId}/liste/ajouter/`)
+    .then((r) => r.data as { id: number; name: string; deja: boolean }),
   resultatsDefi: (messageId: number) =>
     api.get(`/messagerie/messages/${messageId}/defi/`).then((r) => r.data as { resultats: LigneDefi[]; moi_fini: boolean }),
   mesResultats: () => api.get('/messagerie/mes-resultats/')
@@ -192,7 +201,7 @@ export interface DefiAmis {
 
 /** Entre amis, sans messagerie (04/12/2026) : tout arrive par la cloche des amis choisis (abonnés mutuels). */
 export const amisApi = {
-  envoyer: (a: string[], p: { genre: 'contenu' | 'question'; id: number; ancre?: string }) =>
+  envoyer: (a: string[], p: { genre: 'contenu' | 'question' | 'liste'; id: number; ancre?: string }) =>
     api.post('/amis/envoyer/', { a, ...p }).then((r) => r.data.envoyes as number),
   defis: () => api.get('/amis/defis/')
     .then((r) => r.data as { results: DefiAmis[]; quiz: { id: number; nom: string; niveau: number }[] }),

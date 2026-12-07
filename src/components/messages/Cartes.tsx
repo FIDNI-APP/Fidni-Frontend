@@ -5,10 +5,13 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, ChevronRight, Lightbulb, Pause, Phone, Play, Sigma, Swords, Timer, Trophy, X } from 'lucide-react';
+import {
+  BookOpen, Check, ChevronRight, Lightbulb, ListChecks, Pause, Phone, Play, Plus, Printer, Sigma, Swords, Timer, Trophy, X,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
 import { MathText } from '@/components/skilliq/MathText';
 import {
-  lienFichier, messagerieApi, type LigneDefi, type Membre, type Message, type Minuteur,
+  lienFichier, messagerieApi, raisonRefus, type LigneDefi, type Membre, type Message, type Minuteur,
 } from '@/lib/api/messagerieApi';
 import { tempsReel } from '@/lib/tempsReel';
 import { t } from '@/i18n';
@@ -21,9 +24,65 @@ const Pied: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <>{children}<ChevronRight className="h-4 w-4 shrink-0 text-ink-faint rtl:rotate-180" aria-hidden /></>
 );
 
-/** Leçon, exercice, devoir, question précise, théorème ou astuce. */
-export const CartePartage: React.FC<{ m: Message }> = ({ m }) => {
+/** Combien d'exercices et de devoirs : « 4 exercices · 1 devoir ». */
+function compteListe(nb: number, devoirs = 0): string {
+  const exos = nb - devoirs;
+  return [
+    exos > 0 ? (exos > 1 ? t('{n} exercices', { n: exos }) : t('1 exercice')) : '',
+    devoirs > 0 ? (devoirs > 1 ? t('{n} devoirs', { n: devoirs }) : t('1 devoir')) : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/** Liste de révision envoyée (08/12/2026) : l'imprimer telle quelle, ou l'ajouter à ses listes (copie à soi). */
+const CarteListe: React.FC<{ m: Message; moi: boolean }> = ({ m, moi }) => {
+  const l = m.donnees.liste!;
+  const [ajout, setAjout] = useState<'non' | 'encours' | { id: number }>('non');
+  const ajouter = async () => {
+    if (ajout !== 'non') return;
+    setAjout('encours');
+    try {
+      const r = await messagerieApi.ajouterListe(m.id);
+      setAjout({ id: r.id });
+      toast.success(r.deja ? t('Déjà dans tes listes.') : t('Ajoutée à tes listes.'));
+    } catch (e) {
+      setAjout('non');
+      toast.error(raisonRefus(e, t('Ajout impossible pour le moment.')));
+    }
+  };
+  const action = 'flex min-h-10 w-full items-center gap-2 border-t border-line px-3.5 text-start text-[13px] font-semibold text-brand-hover hover:bg-[#f7f6f3] disabled:opacity-60';
+  const reste = l.nb - l.apercu.length;
+  return (
+    <div className={carte}>
+      <div className="px-3.5 py-3">
+        <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-faint">
+          <ListChecks className="h-3.5 w-3.5" aria-hidden />
+          <span className="truncate">{t('Liste de révision')} · {compteListe(l.nb, l.devoirs)}</span>
+        </p>
+        <p className="mt-1 text-[14.5px] font-semibold leading-snug text-ink">{l.nom}</p>
+        {l.chapitres.length > 0 && <p className="truncate text-[12px] text-ink-soft">{l.chapitres.join(' · ')}</p>}
+        <ul className="mt-2 space-y-0.5 border-s-2 border-line ps-2.5 text-[12.5px] leading-snug text-ink-soft">
+          {l.apercu.map((titre, i) => <li key={i} className="truncate"><MathText text={titre} /></li>)}
+          {reste > 0 && <li className="text-ink-faint">{reste > 1 ? t('et {n} autres', { n: reste }) : t('et 1 autre')}</li>}
+        </ul>
+      </div>
+      <div>
+        <Link to={`/messages/liste/${m.id}/pdf`} className={action}><Printer className="h-4 w-4 shrink-0" aria-hidden /> {t('Imprimer')}</Link>
+        {!moi && (typeof ajout === 'object' ? (
+          <Link to={`/profile/revision-lists/${ajout.id}`} className={action}><Check className="h-4 w-4 shrink-0" aria-hidden /> {t('Voir ma liste')}</Link>
+        ) : (
+          <button type="button" onClick={() => void ajouter()} disabled={ajout === 'encours'} className={action}>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{t('Ajouter à mes listes')}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** Leçon, exercice, devoir, question précise, théorème, astuce ou liste de révision. */
+export const CartePartage: React.FC<{ m: Message; moi?: boolean }> = ({ m, moi = false }) => {
   const d = m.donnees;
+  if (d.genre === 'liste' && d.liste) return <CarteListe m={m} moi={moi} />;
   if (d.genre === 'theoreme' && d.theoreme) {
     return (
       <Link to={d.theoreme.url} className={`${carte} block hover:border-ink/25`}>

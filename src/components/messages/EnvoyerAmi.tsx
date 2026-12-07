@@ -9,11 +9,11 @@ import { amisApi, raisonRefus } from '@/lib/api/messagerieApi';
 import { ChoixContacts } from './parts';
 import { t } from '@/i18n';
 
-export interface AEnvoyer { genre: 'contenu' | 'question'; id: number; ancre?: string }
+export interface AEnvoyer { genre: 'contenu' | 'question' | 'liste'; id: number; ancre?: string }
 
 export const EnvoyerAmi: React.FC<{ envoi: AEnvoyer | null; onClose: () => void }> = ({ envoi, onClose }) => (
   <ChoixContacts open={!!envoi} onClose={onClose} action={t('Envoyer')}
-    titre={envoi?.genre === 'question' ? t('Envoyer cette question') : t('Envoyer à un ami')}
+    titre={envoi?.genre === 'question' ? t('Envoyer cette question') : envoi?.genre === 'liste' ? t('Envoyer cette liste') : t('Envoyer à un ami')}
     sousTitre={t('Ça reste dans vos échanges.')}
     onValider={async (noms) => {
       if (!envoi) return;

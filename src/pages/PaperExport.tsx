@@ -9,6 +9,7 @@ import { getRevisionList } from '@/lib/api';
 import { getNotebookById } from '@/lib/api/notebookApi';
 import { exerciseAPI } from '@/lib/api/contentApiFactory';
 import { getJob } from '@/lib/api/iaApi';
+import { messagerieApi } from '@/lib/api/messagerieApi';
 import { getDifficultyLabel } from '@/lib/utils/difficultyHelpers';
 import type { Difficulty } from '@/types';
 import { TourHelpButton } from '@/components/tour/TourProvider';
@@ -64,7 +65,7 @@ const currentSchoolYear = () => {
 
 interface PaperExportProps {
   /** Brouillon imprimable depuis Pilotage › À valider. */
-  source: 'revision-list' | 'content' | 'notebook' | 'ia-draft';
+  source: 'revision-list' | 'content' | 'notebook' | 'ia-draft' | 'liste-recue';
 }
 
 const DRAFT_DIFFICULTY: Record<string, string> = { facile: 'easy', moyen: 'medium', difficile: 'hard' };
@@ -123,6 +124,11 @@ export const PaperExport: React.FC<PaperExportProps> = ({ source }) => {
             .filter((it) => it.content_object)
             .map((it) => toItem(it.content_object, String(it.id)));
           if (!cancelled) setData({ title: list.name, description: list.description, kindLabel: 'Série de révision', items });
+        } else if (source === 'liste-recue') {
+          // Liste de révision reçue d'un ami (08/12/2026) : imprimée telle qu'envoyée, sans l'ajouter à ses listes.
+          const list = await messagerieApi.listeRecue(Number(id));
+          const items = list.items.map((c) => toItem({ ...c, structure: c.structure ?? c.json_content }, String(c.id)));
+          if (!cancelled) setData({ title: list.nom, description: list.description, kindLabel: 'Série de révision', items });
         } else if (source === 'notebook') {
           // Cahier de cours : ses chapitres dans l'ordre, chacun avec ses leçons et les notes de l'élève.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
