@@ -116,5 +116,12 @@
   "t’a mentionné dans": "ذكرك في",
   "Visible seulement par toi tant que l’équipe ne l’a pas validé.": "يظهر لك وحدك إلى أن يوافق عليه الفريق.",
   "En attente de validation": "في انتظار الموافقة",
-  "Ton compte est tout neuf : tu pourras écrire dans {n} h. En attendant, entraîne-toi sur les exercices.": "حسابك جديد: يمكنك الكتابة بعد {n} ساعة. في الأثناء، تدرّب على التمارين."
+  "Ton compte est tout neuf : tu pourras écrire dans {n} h. En attendant, entraîne-toi sur les exercices.": "حسابك جديد: يمكنك الكتابة بعد {n} ساعة. في الأثناء، تدرّب على التمارين.",
+  "À cocher si une IA a écrit ce message": "اختر هذا إذا كتب الذكاء الاصطناعي هذه الرسالة",
+  "Écrit avec l’IA": "مكتوب بالذكاء الاصطناعي",
+  "Signalé par l’équipe Fidni": "أشار إليه فريق Fidni",
+  "Déclaré par l’auteur": "صرّح به الكاتب",
+  "Généré par IA": "مولَّد بالذكاء الاصطناعي",
+  "Retirer l’étiquette IA": "إزالة وسم الذكاء الاصطناعي",
+  "Marquer comme IA": "وسم كذكاء اصطناعي"
 }

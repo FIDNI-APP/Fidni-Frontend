@@ -1,7 +1,7 @@
 // Zone d'écriture de l'espace Discussions : l'éditeur du site (formules $…$, gras, listes ; Ctrl/Cmd + Entrée
 // publie), photos jointes. L'éditeur (lourd) n'est chargé qu'au premier toucher : un faux champ à sa place.
 import React, { Suspense, lazy, useState } from 'react';
-import { FileIcon, Image as ImageIcon, Loader2, Paperclip, Send, X } from 'lucide-react';
+import { FileIcon, Image as ImageIcon, Loader2, Paperclip, Send, Sparkles, X } from 'lucide-react';
 import { FileUpload } from '@/components/common/FileUpload';
 import { fileAPI } from '@/lib/api/contentItemApi';
 import type { FileUploadResponse } from '@/types/fileAttachment';
@@ -29,7 +29,7 @@ export const MessageComposer: React.FC<{
   placeholder: string;
   submitLabel: string;
   /** Envoi ; une erreur garde le texte et affiche l'échec. Sans `onSubmit` : le texte est remonté par `onChange`. */
-  onSubmit?: (html: string, fileIds: string[]) => Promise<void>;
+  onSubmit?: (html: string, fileIds: string[], ia: boolean) => Promise<void>;
   onChange?: (html: string) => void;
   onFilesChange?: (fileIds: string[]) => void;
   onCancel?: () => void;
@@ -40,15 +40,20 @@ export const MessageComposer: React.FC<{
   minHeight?: string;
   /** Envoi impossible pour une autre raison (formulaire incomplet). */
   disabled?: boolean;
+  /** Bouton « Écrit avec l'IA » (nouveau message seulement) ; `onIaChange` le remonte quand il n'y a pas d'`onSubmit`. */
+  iaToggle?: boolean;
+  onIaChange?: (ia: boolean) => void;
 }> = ({
   placeholder, submitLabel, onSubmit, onChange, onFilesChange, onCancel, initial = '', autoFocus, deferred, attachments = true,
-  minHeight = '72px', disabled = false,
+  minHeight = '72px', disabled = false, iaToggle = false, onIaChange,
 }) => {
   const [active, setActive] = useState(!deferred);
   const [html, setHtml] = useState(initial);
   const [files, setFiles] = useState<FileUploadResponse[]>([]);
   const [showUpload, setShowUpload] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ia, setIaState] = useState(false);
+  const setIa = (v: boolean) => { setIaState(v); onIaChange?.(v); };
   const [error, setError] = useState<string | null>(null);
   const blank = isBlankHtml(html) && files.length === 0;
 
@@ -60,10 +65,11 @@ export const MessageComposer: React.FC<{
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(html, files.map((f) => f.id));
+      await onSubmit(html, files.map((f) => f.id), iaToggle && ia);
       change('');
       setFileList([]);
       setShowUpload(false);
+      setIa(false);
     } catch (e) {
       const status = (e as { response?: { status?: number } })?.response?.status;
       setError(messageCompteRecent(e) ?? (status === 429
@@ -100,6 +106,14 @@ export const MessageComposer: React.FC<{
                   className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] font-semibold transition-colors ${
                     showUpload ? 'bg-brand-soft text-brand-hover' : 'text-ink-soft hover:bg-[#f2f1ee] hover:text-ink'}`}>
                   <Paperclip className="h-4 w-4" /><span className="hidden sm:inline">{t('Photo')}</span>
+                </button>
+              )}
+              {iaToggle && (
+                <button type="button" onClick={() => setIa(!ia)} aria-pressed={ia}
+                  title={t('À cocher si une IA a écrit ce message')}
+                  className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] font-semibold transition-colors ${
+                    ia ? 'bg-brand-soft text-brand-hover' : 'text-ink-soft hover:bg-[#f2f1ee] hover:text-ink'}`}>
+                  <Sparkles className="h-4 w-4" /><span className="hidden sm:inline">{t('Écrit avec l’IA')}</span>
                 </button>
               )}
               {onCancel && (

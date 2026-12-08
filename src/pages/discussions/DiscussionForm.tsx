@@ -44,6 +44,7 @@ const DiscussionEditor: React.FC<{ id?: string }> = ({ id }) => {
   const [body, setBody] = useState('');
   const [initialBody, setInitialBody] = useState<string | null>(editing ? null : '');
   const [fileIds, setFileIds] = useState<string[]>([]);
+  const [ia, setIa] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +119,7 @@ const DiscussionEditor: React.FC<{ id?: string }> = ({ id }) => {
       content_ids: tags.map((x) => x.id),
     };
     try {
-      const d = editing ? await updateDiscussion(Number(id), input) : await createDiscussion({ ...input, file_ids: fileIds });
+      const d = editing ? await updateDiscussion(Number(id), input) : await createDiscussion({ ...input, file_ids: fileIds, ia });
       navigate(`/discussions/${d.id}`, { replace: editing });
     } catch (e) {
       const status = (e as { response?: { status?: number } })?.response?.status;
@@ -156,7 +157,7 @@ const DiscussionEditor: React.FC<{ id?: string }> = ({ id }) => {
           <p className={label}>{t('Message')}</p>
           <MessageComposer initial={initialBody ?? ''} attachments={!editing} minHeight="140px"
             placeholder={t('Ton message… (formules entre $ $, @pseudo pour mentionner)')}
-            submitLabel="" onChange={setBody} onFilesChange={setFileIds} />
+            submitLabel="" onChange={setBody} onFilesChange={setFileIds} iaToggle={!editing} onIaChange={setIa} />
         </div>
 
         <fieldset>
