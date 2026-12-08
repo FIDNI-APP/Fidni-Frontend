@@ -19,7 +19,7 @@ Un contenu : une seule feuille (énoncé, parties, questions), indication, solut
 réussite des élèves par question ; vues, j'aime, discussion ; « ⋯ » : partager, liste de révision, PDF, signaler.
 Quiz : passage corrigé question par question, minuteur, reprise d'un passage commencé (aussi sur le site), résultat.
 
-Réutilisé du site, sans copie : `lib/api/*`, `AuthContext`, `ThemeContext`, `i18n` (arabe : `i18n/ar/mobile.json`),
+Réutilisé du site, sans copie : `lib/api/*`, `AuthContext`, `ThemeContext`, `i18n`,
 le rendu des formules (`TipTapRenderer`, `LessonRenderer`), le temps passé (`usePageTimeTracker`), les aides
 (`helpTracking`). Une question évaluée dans l'application l'est sur le site, et inversement.
 

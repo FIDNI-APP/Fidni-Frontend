@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { loadGoogleIdentity, nativeGoogleCredential, onGoogleCredential } from '@/lib/googleAuth';
 import { isNativeApp } from '@/lib/native';
-import { t, getLang } from '@/i18n';
+import { t } from '@/i18n';
 
 interface GoogleButtonProps {
   /** Jeton d'identité renvoyé par Google, à envoyer au serveur. */
@@ -42,7 +42,7 @@ const WebGoogleButton: React.FC<GoogleButtonProps> = ({ onCredential, busy = fal
           drawnWidth = width;
           gsi.renderButton(targetRef.current, {
             type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular',
-            text: 'continue_with', logo_alignment: 'left', locale: getLang(), width,
+            text: 'continue_with', logo_alignment: 'left', locale: 'fr', width,
           });
         };
         draw();

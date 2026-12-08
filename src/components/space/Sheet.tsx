@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { RESSORT_FEUILLE, SORTIE_FEUILLE, useGlisserPourFermer } from '@/components/ui/glisserPourFermer';
-import { t, useLang } from '@/i18n';
+import { t } from '@/i18n';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -33,9 +33,8 @@ export const Sheet: React.FC<{
     mq.addEventListener('change', suivre);
     return () => mq.removeEventListener('change', suivre);
   }, []);
-  const { lang } = useLang();
   const { panneau, poignee, opaciteVoile } = useGlisserPourFermer({ onClose, refPanneau: panel, ouvert: open, actif: !grandEcran });
-  const dehors = grandEcran ? { opacity: 0, x: lang === 'ar' ? -32 : 32 } : { y: '100%' };
+  const dehors = grandEcran ? { opacity: 0, x: 32 } : { y: '100%' };
 
   useEffect(() => {
     if (!open) return;

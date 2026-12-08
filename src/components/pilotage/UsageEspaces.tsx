@@ -76,7 +76,7 @@ const ESPACES: Espace[] = [
     pages: ['/login', '/signup', '/verify-email', '/reset-password', '/complete-profile', '/profile/:username/edit'],
     cles: ['auth-ouverte', 'connexion-google'] },
   { key: 'reglages', label: 'Recherche, réglages et aide', pages: ['/search'],
-    cles: ['recherche', 'recherche-vide', 'mode-sombre', 'langue-ar', 'langue-fr', 'visite-auto', 'visite-guidee',
+    cles: ['recherche', 'recherche-vide', 'mode-sombre', 'visite-auto', 'visite-guidee',
       'visite-finie', 'visite-passee', 'nouveautes-vue', 'nouveautes-finie', 'nouveautes-cta', 'nouveautes-passee',
       'cloche', 'barre-mobile'] },
   { key: 'autres', label: 'Autres pages' },

@@ -50,7 +50,7 @@ export interface Tour {
   version?: number;
 }
 
-/** Texte d'une étape, traduit (appelé au rendu : les textes ci-dessous restent en français, clés de src/i18n/ar/visites.json). */
+/** Texte d'une étape (variables {x} remplacées au rendu). */
 export const resolveText = (txt: Text, c: TourContext) => t(typeof txt === 'function' ? txt(c) : txt);
 
 /** Cible principale d'une étape (la première de la liste). */
