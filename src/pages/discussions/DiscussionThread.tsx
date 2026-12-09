@@ -21,8 +21,9 @@ import {
 import type { FileAttachment } from '@/types/fileAttachment';
 import { MessageComposer } from '@/components/discussions/MessageComposer';
 import {
-  AuthorName, Avatar, ContentTagCard, EnAttente, RoleBadge, SalonChip, UtileButton, fullDate, timeAgo,
+  AuthorName, Avatar, BadgeIA, ContentTagCard, EnAttente, IaAction, RoleBadge, SalonChip, UtileButton, fullDate, timeAgo,
 } from '@/components/discussions/parts';
+import { isModerator } from '@/lib/features';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
@@ -126,6 +127,7 @@ export const DiscussionThread: React.FC = () => {
   }
 
   const own = !!user && String(user.id) === String(d.author.id);
+  const moderator = isModerator(user as { is_superuser?: boolean; is_staff?: boolean } | null);
   const action = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-soft transition-colors hover:bg-[#f2f1ee] hover:text-ink';
 
   const follow = async () => {
@@ -180,7 +182,7 @@ export const DiscussionThread: React.FC = () => {
             <div className="mt-3 flex items-center gap-2.5">
               <Avatar user={d.author} size={36} />
               <div className="min-w-0 leading-tight">
-                <span className="flex flex-wrap items-center gap-1.5 text-[14px]"><AuthorName author={d.author} /> <RoleBadge author={d.author} /> <EnAttente show={d.en_attente} /></span>
+                <span className="flex flex-wrap items-center gap-1.5 text-[14px]"><AuthorName author={d.author} /> <RoleBadge author={d.author} /> <EnAttente show={d.en_attente} /> <BadgeIA ia={d.ia} /></span>
                 <time dateTime={d.created_at} title={fullDate(d.created_at)} className="text-[12.5px] text-ink-faint">
                   {timeAgo(d.created_at)}{d.edited_at ? ` · ${t('modifiée')}` : ''}
                 </time>
@@ -209,6 +211,7 @@ export const DiscussionThread: React.FC = () => {
               </button>
               {d.can_edit && (
                 <span className="ms-auto flex items-center gap-1">
+                  <IaAction kind="discussion" id={d.id} ia={d.ia} moderator={moderator} className={action} onDone={load} />
                   <Link to={`/discussions/${d.id}/modifier`} className={action}><Pencil className="h-3.5 w-3.5" /> {t('Modifier')}</Link>
                   <button type="button" onClick={remove} className={`${action} hover:!bg-[#fbecea] hover:!text-[#a23b34]`}>
                     <Trash2 className="h-3.5 w-3.5" /> {t('Supprimer')}
@@ -237,7 +240,7 @@ export const DiscussionThread: React.FC = () => {
                     <Avatar user={r.author} size={32} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px]">
-                        <AuthorName author={r.author} /> <RoleBadge author={r.author} /> <EnAttente show={r.en_attente} />
+                        <AuthorName author={r.author} /> <RoleBadge author={r.author} /> <EnAttente show={r.en_attente} /> <BadgeIA ia={r.ia} />
                         {r.reply_to && (
                           <a href={`#reponse-${r.reply_to.id}`} className="inline-flex items-center gap-0.5 text-[12px] text-ink-faint hover:text-ink">
                             <CornerDownRight className="h-3 w-3" /> {t('à {nom}', { nom: nomAffiche(r.reply_to) })}
@@ -269,6 +272,7 @@ export const DiscussionThread: React.FC = () => {
                                     <Pencil className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Modifier')}</span>
                                   </button>
                                 )}
+                                <IaAction kind="reponse" id={r.id} ia={r.ia} moderator={moderator} className={action} onDone={load} />
                                 <button type="button" onClick={() => removeReply(r)} aria-label={t('Supprimer')}
                                   className={`${action} hover:!bg-[#fbecea] hover:!text-[#a23b34]`}>
                                   <Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Supprimer')}</span>
@@ -296,8 +300,9 @@ export const DiscussionThread: React.FC = () => {
                   </p>
                 )}
                 <MessageComposer deferred={!composeRequested} autoFocus={composeRequested} placeholder={t('Ta réponse… (@pseudo pour mentionner quelqu’un)')} submitLabel={t('Répondre')}
-                  onSubmit={async (html, fileIds) => {
-                    await replyToDiscussion(d.id, html, replyTo?.id, fileIds);
+                  iaToggle
+                  onSubmit={async (html, fileIds, ia) => {
+                    await replyToDiscussion(d.id, html, replyTo?.id, fileIds, ia);
                     setReplyTo(null);
                     await load();
                   }} />

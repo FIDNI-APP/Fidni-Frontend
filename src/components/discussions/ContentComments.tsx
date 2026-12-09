@@ -18,7 +18,7 @@ import {
 } from '@/lib/api/discussionsApi';
 import type { FileAttachment } from '@/types/fileAttachment';
 import { MessageComposer } from './MessageComposer';
-import { AuthorName, Avatar, EnAttente, RoleBadge, UtileButton, fullDate, timeAgo } from './parts';
+import { AuthorName, Avatar, BadgeIA, EnAttente, IaAction, RoleBadge, UtileButton, fullDate, timeAgo } from './parts';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
@@ -214,10 +214,10 @@ export const ContentComments: React.FC<{
       <p className="mb-1.5 flex items-center gap-1 text-[12.5px] text-ink-faint">
         <CornerDownRight className="h-3.5 w-3.5" /> {t('Réponse à')} <b className="font-semibold text-ink-soft">{nomAffiche((target ?? d).author)}</b>
       </p>
-      <MessageComposer autoFocus placeholder={t('Ta réponse…')} submitLabel={t('Répondre')}
+      <MessageComposer autoFocus placeholder={t('Ta réponse…')} submitLabel={t('Répondre')} iaToggle
         onCancel={() => setReplyingTo(null)}
-        onSubmit={async (html, fileIds) => {
-          await replyToDiscussion(d.id, html, target?.id ?? null, fileIds);
+        onSubmit={async (html, fileIds, ia) => {
+          await replyToDiscussion(d.id, html, target?.id ?? null, fileIds, ia);
           setReplyingTo(null);
           await reload(d.id);
         }} />
@@ -244,6 +244,7 @@ export const ContentComments: React.FC<{
               <AuthorName author={author} className="text-[13.5px]" />
               <RoleBadge author={author} />
               <EnAttente show={r ? r.en_attente : d.en_attente} />
+              <BadgeIA ia={r ? r.ia : d.ia} />
               {r?.reply_to && (
                 <span className="inline-flex items-center gap-0.5 text-[12px] text-ink-faint">
                   <CornerDownRight className="h-3 w-3" /> {t('à {nom}', { nom: nomAffiche(r.reply_to) })}
@@ -279,6 +280,10 @@ export const ContentComments: React.FC<{
                     <button type="button" onClick={() => { setReplyingTo(null); setEditing(key); }} className={action} aria-label={t('Modifier')}>
                       <Pencil className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Modifier')}</span>
                     </button>
+                  )}
+                  {(canEdit || moderator) && (
+                    <IaAction kind={r ? 'reponse' : 'discussion'} id={r ? r.id : d.id} ia={r ? r.ia : d.ia} moderator={moderator}
+                      className={action} onDone={() => { void reload(d.id); }} />
                   )}
                   {(canEdit || moderator) && (
                     <button type="button" onClick={() => (r ? removeReply(d, r) : removeRoot(d))} aria-label={t('Supprimer')}
@@ -345,9 +350,9 @@ export const ContentComments: React.FC<{
 
       {isAuthenticated ? (
         <div className={roots.length > 0 ? 'mb-6' : ''}>
-          <MessageComposer deferred placeholder={t('Écris un commentaire…')} submitLabel={t('Publier')}
-            onSubmit={async (html, fileIds) => {
-              const d = await createComment(contentId, html, fileIds);
+          <MessageComposer deferred placeholder={t('Écris un commentaire…')} submitLabel={t('Publier')} iaToggle
+            onSubmit={async (html, fileIds, ia) => {
+              const d = await createComment(contentId, html, fileIds, ia);
               // Reste en tête tant qu'elle n'est pas relue dans la première page.
               horsPremierePage.current.add(d.id);
               setThreads((prev) => [d, ...(prev ?? [])]);

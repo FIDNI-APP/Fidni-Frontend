@@ -2,13 +2,13 @@
 // papier, encre, or pour les repères, vert pour l'action.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowBigUp, BookOpen, Compass, GraduationCap, Lightbulb, LifeBuoy, X } from 'lucide-react';
+import { ArrowBigUp, BookOpen, Compass, GraduationCap, Lightbulb, LifeBuoy, Sparkles, X } from 'lucide-react';
 import { APlusIcon } from '@/components/icons/APlusIcon';
 import { LessonIcon } from '@/components/icons/LessonIcon';
 import { DifficultyChip, ProgressPill } from '@/components/content/listing/ListingParts';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAuthModal } from '@/components/auth/AuthController';
-import { toggleUtile, type ContentTag, type DiscussionAuthor, type Salon } from '@/lib/api/discussionsApi';
+import { setIa, toggleUtile, type ContentTag, type DiscussionAuthor, type Salon } from '@/lib/api/discussionsApi';
 import { t, dateLocale } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
@@ -188,6 +188,34 @@ export const RepliersStack: React.FC<{ users: { username: string; display_name?:
     </span>
   ) : null
 );
+
+/** « Généré par IA » (09/12/2026) : déclaré par l'auteur, ou signalé par l'équipe. Neutre, comme une étiquette. */
+export const BadgeIA: React.FC<{ ia?: 'auteur' | 'equipe' | null }> = ({ ia }) => (ia ? (
+  <span title={ia === 'equipe' ? t('Signalé par l’équipe Fidni') : t('Déclaré par l’auteur')}
+    className="inline-flex items-center gap-1 rounded-md border border-line bg-[#f7f6f3] px-1.5 py-0.5 text-[11.5px] font-semibold text-ink-soft">
+    <Sparkles className="h-3 w-3" aria-hidden />{t('Généré par IA')}
+  </span>
+) : null);
+
+/** Pose ou retire « Généré par IA » sur un message qu'on peut modifier (auteur, équipe). L'auteur ne peut pas retirer
+ *  une étiquette posée par l'équipe : le bouton disparaît pour lui. */
+export const IaAction: React.FC<{
+  kind: 'discussion' | 'reponse'; id: number; ia?: 'auteur' | 'equipe' | null; moderator: boolean;
+  className: string; onDone: () => void;
+}> = ({ kind, id, ia, moderator, className, onDone }) => {
+  const [busy, setBusy] = useState(false);
+  if (ia === 'equipe' && !moderator) return null;
+  const label = ia ? t('Retirer l’étiquette IA') : t('Marquer comme IA');
+  const toggle = async () => {
+    setBusy(true);
+    try { await setIa(kind, id, !ia); onDone(); } catch { /* l'étiquette reste telle quelle */ } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" onClick={toggle} disabled={busy} aria-label={label} title={label} className={className}>
+      <Sparkles className="h-3.5 w-3.5" aria-hidden /><span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+};
 
 /** Premier message d'un nouveau compte, pas encore validé par l'équipe (20/11/2026, backend discussions/moderation.py) :
  *  son auteur le voit avec cette étiquette ; personne d'autre ne le voit. */

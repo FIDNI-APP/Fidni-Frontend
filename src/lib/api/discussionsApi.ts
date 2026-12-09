@@ -55,7 +55,11 @@ export interface DiscussionCardData {
   attachments: number;
   /** Premier message d'un nouveau compte, pas encore validé par l'équipe (20/11/2026) : visible de son auteur seul. */
   en_attente?: boolean;
+  /** Généré par IA (09/12/2026) : déclaré par l'auteur, ou signalé par l'équipe (l'auteur ne peut pas l'enlever). */
+  ia?: IaMarque | null;
 }
+
+export type IaMarque = 'auteur' | 'equipe';
 
 export interface DiscussionReply {
   id: number;
@@ -70,6 +74,8 @@ export interface DiscussionReply {
   can_edit: boolean;
   /** Pas encore validée par l'équipe : visible de son auteur seul (20/11/2026). */
   en_attente?: boolean;
+  /** Généré par IA (09/12/2026) : déclaré par l'auteur, ou signalé par l'équipe (l'auteur ne peut pas l'enlever). */
+  ia?: IaMarque | null;
 }
 
 export interface DiscussionDetail extends DiscussionCardData {
@@ -136,26 +142,33 @@ export interface DiscussionInput {
   class_level?: number | null;
   content_ids: number[];
   file_ids?: string[];
+  /** Message écrit avec l'IA, déclaré par l'auteur. */
+  ia?: boolean;
 }
 
 export const createDiscussion = async (input: DiscussionInput) =>
   (await api.post('/discussions/', { ...input, genre: 'forum' })).data as DiscussionDetail;
 
-export const createComment = async (contentId: number, body: string, fileIds: string[]) =>
-  (await api.post('/discussions/', { genre: 'commentaire', body, content_ids: [contentId], file_ids: fileIds })).data as DiscussionDetail;
+export const createComment = async (contentId: number, body: string, fileIds: string[], ia = false) =>
+  (await api.post('/discussions/', { genre: 'commentaire', body, content_ids: [contentId], file_ids: fileIds, ia })).data as DiscussionDetail;
 
 export const updateDiscussion = async (id: number, input: Partial<DiscussionInput>) =>
   (await api.patch(`/discussions/${id}/`, input)).data as DiscussionDetail;
 
 export const deleteDiscussion = async (id: number) => { await api.delete(`/discussions/${id}/`); };
 
-export const replyToDiscussion = async (id: number, body: string, replyTo?: number | null, fileIds?: string[]) =>
-  (await api.post(`/discussions/${id}/repondre/`, { body, reply_to: replyTo ?? null, file_ids: fileIds ?? [] })).data as DiscussionReply;
+export const replyToDiscussion = async (id: number, body: string, replyTo?: number | null, fileIds?: string[], ia = false) =>
+  (await api.post(`/discussions/${id}/repondre/`, { body, reply_to: replyTo ?? null, file_ids: fileIds ?? [], ia })).data as DiscussionReply;
 
 export const updateReply = async (id: number, body: string) =>
   (await api.patch(`/discussions/reponses/${id}/`, { body })).data as DiscussionReply;
 
 export const deleteReply = async (id: number) => { await api.delete(`/discussions/reponses/${id}/`); };
+
+/** Pose ou retire « Généré par IA » (auteur, ou équipe sur n'importe quel message). */
+export const setIa = async (kind: 'discussion' | 'reponse', id: number, ia: boolean) =>
+  (await api.post(kind === 'discussion' ? `/discussions/${id}/ia/` : `/discussions/reponses/${id}/ia/`, { ia })).data as
+    { ia: IaMarque | null };
 
 export const toggleUtile = async (kind: 'discussion' | 'reponse', id: number) =>
   (await api.post(kind === 'discussion' ? `/discussions/${id}/utile/` : `/discussions/reponses/${id}/utile/`)).data as
