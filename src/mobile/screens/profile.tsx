@@ -4,7 +4,7 @@
  */
 import { IonIcon, IonItem, IonLabel, IonList, IonListHeader, IonNote, IonToggle, useIonAlert } from '@ionic/react';
 import {
-  bookmarkOutline, bookOutline, briefcaseOutline, documentTextOutline, helpCircleOutline, languageOutline, logOutOutline,
+  bookmarkOutline, bookOutline, briefcaseOutline, documentTextOutline, helpCircleOutline, logOutOutline,
   moonOutline, peopleOutline, personOutline, settingsOutline, shieldCheckmarkOutline, speedometerOutline, trophyOutline,
 } from 'ionicons/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,7 +12,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { getUserSavedExams, getUserSavedExercises, getUserSavedLessons } from '@/lib/api/userApi';
 import { isTeacherOrAdmin } from '@/lib/features';
 import { openExternal, publicUrl } from '@/lib/native';
-import { t, useLang } from '@/i18n';
+import { t } from '@/i18n';
 import { useNav } from '../nav';
 import { useSession } from '../session';
 import { Empty, ErrorState, Loading, Screen, StatusChip, haptic, useLoad } from '../ui';
@@ -23,7 +23,6 @@ import { profileLevel } from '@/lib/api/hubApi';
 export function ProfileRoot() {
   const { user, isAuthenticated, logout } = useAuth();
   const { effectiveTheme, setTheme } = useTheme();
-  const { lang, setLang } = useLang();
   const { setGuest, openWeb } = useSession();
   const nav = useNav();
   const [confirm] = useIonAlert();
@@ -88,7 +87,6 @@ export function ProfileRoot() {
             {t('Mode sombre')}
           </IonToggle>
         </IonItem>
-        {row(languageOutline, t('Langue'), () => void setLang(lang === 'ar' ? 'fr' : 'ar'), lang === 'ar' ? 'العربية' : 'Français')}
         {isAuthenticated && user && row(personOutline, t('Modifier mon profil'), () => openWeb(`/profile/${user.username}/edit`))}
         {isAuthenticated && user && row(settingsOutline, t('Compte et confidentialité'), () => openWeb(`/profile/${user.username}?tab=settings`))}
       </IonList>

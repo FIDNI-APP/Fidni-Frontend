@@ -26,7 +26,7 @@ import { sectionHome, useHasClassroom, useDiscussionCount, useDefiMenu } from '.
 import { useAstucesOuvertes } from '@/components/astuces/etatAstuces';
 import LogoFidni from '@/assets/logo-fidni.svg';
 import LogoFidniSombre from '@/assets/logo-fidni-sombre.svg';
-import { t, useLang } from '@/i18n';
+import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -197,15 +197,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
 /**
  * Tiroir du téléphone : une vraie fenêtre (annoncée comme telle, Échap pour fermer, focus dedans
  * puis rendu au bouton qui l'a ouverte). Il liste tout : rubriques, suivi, classe et compte.
- * Il suit le doigt et se ferme d'un glissé vers son bord (07/11/2026) ; il repart par où il est arrivé,
- * à droite en arabe (son ancienne animation le faisait venir de la gauche, même là).
+ * Il suit le doigt et se ferme d'un glissé vers son bord (07/11/2026) ; il repart par où il est arrivé.
  */
 const MobileDrawer: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const { lang } = useLang();
-  const sens = lang === 'ar' ? 1 : -1;
+  const sens = -1;
   const dehors = { x: `${sens * 100}%` };
   const { panneau, opaciteVoile } = useGlisserPourFermer({ onClose, refPanneau: panelRef, axe: 'x', sens });
   // Pendant sa sortie, le tiroir ne bloque plus la page.

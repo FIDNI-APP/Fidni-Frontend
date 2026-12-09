@@ -228,28 +228,6 @@ body.mobile-menu-open {
   background: #fff; border-radius: 6px;
 }
 
-/* Interface en arabe (15/10/2026) : <html dir="rtl"> (src/i18n). Les classes de mise en page sont logiques (ms-, pe-,
-   start-, text-start…) et basculent seules. Les contenus restent des documents français, de gauche à droite : feuille
-   d'exercice ou de devoir (.fd-read), leçon, énoncés et formules partout ailleurs (cartes, quiz), éditeur. */
-[dir="rtl"] .fd-read, [dir="rtl"] .fd-lesson, [dir="rtl"] .fd-paper, [dir="rtl"] .fd-latex,
-[dir="rtl"] .tiptap-full-renderer, [dir="rtl"] .ProseMirror, [dir="rtl"] .katex, [dir="rtl"] .fd-ltr,
-[dir="rtl"] .fd-card-preview {
-  direction: ltr; unicode-bidi: isolate;
-}
-/* Flèches et chevrons : ils pointent dans le sens de lecture (« suivant » vers la gauche). */
-[dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevrons-right, .lucide-chevrons-left,
-  .lucide-arrow-right, .lucide-arrow-left, .lucide-move-right, .lucide-move-left, .lucide-undo-2, .lucide-redo-2,
-  .lucide-log-out, .lucide-log-in, .lucide-corner-down-right, .lucide-arrow-up-right, .lucide-external-link,
-  .lucide-panel-left, .lucide-panel-left-close, .lucide-panel-left-open) { scale: -1 1; }
-[dir="rtl"] :is(.fd-read, .fd-lesson, .fd-ltr) :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-right,
-  .lucide-arrow-left) { scale: none; }
-/* space-x / divide-x (marges entre enfants, écrites à gauche) : inversées. */
-[dir="rtl"] [class*="space-x-"] > :not([hidden]) ~ :not([hidden]) { --tw-space-x-reverse: 1; }
-[dir="rtl"] [class*="divide-x"] > :not([hidden]) ~ :not([hidden]) { --tw-divide-x-reverse: 1; }
-/* L'arabe a besoin d'un peu plus d'interligne ; pas d'espacement de lettres (il coupe les liaisons). */
-[dir="rtl"] body { line-height: 1.6; }
-[dir="rtl"] [class*="tracking-"]:not(.fd-ltr *) { letter-spacing: 0; }
-
 :root, .fd-clair {
   /* Surfaces */
   --paper:      #faf9f7; /* app background — warm paper */
@@ -443,7 +421,6 @@ a:active { opacity: .72; }
 /* Le ressort fait dépasser la feuille de quelques pixels : cette ombre pleine évite de voir la page par le bord. */
 .fd-feuille { box-shadow: 0 80px 0 0 rgb(var(--c-surface)), 0 -16px 40px rgba(20, 18, 16, .18) !important; }
 .fd-tiroir { box-shadow: -80px 0 0 0 rgb(var(--c-surface)), 8px 0 32px rgba(20, 18, 16, .12) !important; }
-[dir="rtl"] .fd-tiroir { box-shadow: 80px 0 0 0 rgb(var(--c-surface)), -8px 0 32px rgba(20, 18, 16, .12) !important; }
 
 /* Zone de toucher agrandie sans changer le dessin (petits boutons voulus discrets). Seulement au doigt,
    et seulement sur un élément non positionné. */

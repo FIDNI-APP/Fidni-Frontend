@@ -9,7 +9,7 @@ import { useOpenSignup } from '@/components/auth/SignupPrompt';
 import { NotificationBell } from './NotificationBell';
 import { useMobileTabBarVisible } from './nav';
 import { trackAction } from '@/lib/usage';
-import { t, useLang } from '@/i18n';
+import { t } from '@/i18n';
 import LogoFidni from '@/assets/logo-fidni.svg';
 import LogoFidniSombre from '@/assets/logo-fidni-sombre.svg';
 
@@ -225,9 +225,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobile }) => {
           <SearchIcon className="h-5 w-5" />
         </button>
 
-        {/* Langue de l'interface : français / arabe (15/10/2026). */}
-        <LangToggle />
-
         {/* Mode sombre / clair (15/10/2026) ; « comme l'appareil » reste dans Paramètres. */}
         <ThemeToggle />
 
@@ -241,19 +238,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobile }) => {
         />
       </div>
     </header>
-  );
-};
-
-/** « ع » / « FR » : passe l'interface en arabe ou en français (les contenus restent en français). */
-const LangToggle: React.FC = () => {
-  const { lang, setLang } = useLang();
-  const ar = lang === 'ar';
-  return (
-    <button type="button" className={`${BAR_ICON_BTN} text-[14px] font-semibold`} lang={ar ? 'fr' : 'ar'}
-      onClick={() => { trackAction(ar ? 'langue-fr' : 'langue-ar'); setLang(ar ? 'fr' : 'ar'); }}
-      aria-label={ar ? 'Afficher le site en français' : 'عرض الموقع بالعربية'} title={ar ? 'Français' : 'العربية'}>
-      {ar ? 'FR' : 'ع'}
-    </button>
   );
 };
 

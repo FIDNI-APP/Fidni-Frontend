@@ -161,7 +161,7 @@ export function ProgressionPage() {
                   onClick={() => changerOnglet(o.key)}
                   className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-1.5 text-[13px] font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-[14px] ${
                     on ? 'border-ink text-ink' : 'border-transparent text-ink-faint hover:text-ink'}`}>
-                  {o.court ? <><span className="sm:hidden">{t(o.court, { _sens: 'onglet' })}</span><span className="hidden sm:inline">{t(o.label)}</span></> : t(o.label)}
+                  {o.court ? <><span className="sm:hidden">{t(o.court)}</span><span className="hidden sm:inline">{t(o.label)}</span></> : t(o.label)}
                   {!!n && <span className={`fd-nums rounded-full px-1.5 text-[11.5px] ${o.key === 'chapitres' ? 'hidden sm:inline' : ''} ${on ? 'bg-ink text-white' : o.key === 'faibles' ? 'bg-gold-soft text-gold-strong' : 'bg-[#f2f1ee] text-ink-soft'}`}>{n}</span>}
                 </button>
               );

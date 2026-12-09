@@ -12,7 +12,7 @@ import { MessagerieProvider } from './contexts/MessagerieContext';
 import { FenetreAppel } from './components/appels/FenetreAppel';
 import { AppelEntrant } from './components/appels/AppelEntrant';
 import { ThemeProvider } from './contexts/ThemeContext';
-import { LangProvider, t } from './i18n';
+import { t } from './i18n';
 import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
@@ -302,8 +302,6 @@ function App() {
         }} containerStyle={{ bottom: 'calc(16px + var(--fd-tabbar-h, 0px))' }}
           // Calque fixe sur toute la page : jamais imprimé (il recouvrait les feuilles PDF, 11/10/2026).
           containerClassName="print:hidden" />
-        {/* Langue de l'interface (français / arabe, 15/10/2026) : changer de langue redessine tout. */}
-        <LangProvider>
         <LegalRedirector />
         <ConsentBanner />
         <ConfirmerHote />
@@ -729,7 +727,6 @@ function App() {
             </MessagerieProvider>
           </AuthProvider>
         </ThemeProvider>
-        </LangProvider>
       </BrowserRouter>
       </MotionConfig>
     </div>
