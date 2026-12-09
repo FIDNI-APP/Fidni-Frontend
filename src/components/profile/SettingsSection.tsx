@@ -14,7 +14,7 @@ import { CardLink, Section } from '@/components/space/Page';
 import { requestPasswordReset } from '@/lib/api/authApi';
 import { changePassword, deleteMyAccount, updateUserInfo, updateUserProfile } from '@/lib/api/userApi';
 import { LEGAL } from '@/lib/legal';
-import { t, useLang } from '@/i18n';
+import { t } from '@/i18n';
 
 /** Erreur axios telle que lue ici. */
 type ApiError = { response?: { status?: number; data?: { error?: string; code?: string } } };
@@ -114,7 +114,6 @@ export const SettingsSection: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout, refreshUser } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { lang, setLang } = useLang();
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -476,21 +475,6 @@ export const SettingsSection: React.FC = () => {
                     className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold transition-colors ${
                       active ? 'border-brand bg-brand-soft text-brand-hover' : 'border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
                     <Icon className="h-4 w-4" aria-hidden /> {t(th.label)}
-                  </button>
-                );
-              })}
-            </div>
-          </Row>
-          <Row title={t('Langue de l’interface')} hint={t('Les exercices, cours et devoirs restent en français.')}>
-            <div role="radiogroup" aria-label={t('Langue de l’interface')} className="mt-3 grid grid-cols-2 gap-2">
-              {([['fr', 'Français'], ['ar', 'العربية']] as const).map(([code, label]) => {
-                const active = lang === code;
-                return (
-                  <button key={code} type="button" role="radio" aria-checked={active} onClick={() => setLang(code)}
-                    lang={code}
-                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold transition-colors ${
-                      active ? 'border-brand bg-brand-soft text-brand-hover' : 'border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
-                    {label}
                   </button>
                 );
               })}

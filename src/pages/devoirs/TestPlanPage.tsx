@@ -304,7 +304,7 @@ function MockSettings({ settings, busy, started, onChange }: {
         <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1" role="group" aria-label={t('Difficulté du DS blanc')}>
           {MOCK_DIFFICULTIES.map((d) => (
             <button key={d.key || 'mix'} type="button" aria-pressed={settings.difficulty === d.key} disabled={busy}
-              onClick={() => pick(settings.minutes, d.key)} className={seg(settings.difficulty === d.key)}>{t(d.label, { _sens: 'difficulte' })}</button>
+              onClick={() => pick(settings.minutes, d.key)} className={seg(settings.difficulty === d.key)}>{t(d.label)}</button>
           ))}
         </div>
       </div>

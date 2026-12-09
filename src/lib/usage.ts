@@ -92,7 +92,7 @@ export type UsageAction =
   | 'voir-solution' | 'voir-indication' | 'toutes-solutions' | 'tout-reussi' | 'trouve-apres-solution' | 'rattrapage-liste' | 'imprimer'
   // 27/11/2026 : vue « feuille » d'un sujet, plein écran, leçons interactives, astuces (bêta)
   | 'vue-sujet-feuille' | 'vue-sujet-detaillee' | 'plein-ecran' | 'lecon-interactive' | 'astuce-ouverte'
-  | 'visite-guidee' | 'recherche' | 'onglet-activite' | 'onglet-solutions' | 'mode-sombre' | 'langue-ar' | 'langue-fr'
+  | 'visite-guidee' | 'recherche' | 'onglet-activite' | 'onglet-solutions' | 'mode-sombre'
   | 'filtre-niveau' | 'filtre-matiere' | 'filtre-sous-domaine' | 'filtre-chapitre' | 'filtre-theoreme'
   | 'filtre-enseignant' | 'enseignant-carte' | 'enseignant-page'
   | 'filtre-difficulte' | 'filtre-statut' | 'filtre-national' | 'filtre-date' | 'filtre-effacer' | 'tri'

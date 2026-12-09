@@ -2,7 +2,6 @@ window.global ||= window;
 
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import { languePrete } from './i18n';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import './assets/fonts/fonts.css';
 import './index.css';
@@ -28,13 +27,12 @@ installerImpressionKatex();
 // (double requête, double chargement). fidni.fr étant servi par le serveur de dev
 // Vite, chaque visiteur subissait ce doublement sur toutes les pages.
 // ErrorBoundary : une erreur d'affichage montre une page de secours au lieu d'une page blanche.
-// Interface en arabe : ses traductions sont chargées avant le premier affichage (pas d'éclair en français).
 // Application iPhone / Android : ses propres écrans (src/mobile), chargés seulement là.
-languePrete().then(async () => {
+void (async () => {
   const root = document.getElementById('root')!;
   if (isNativeApp) {
     (await import('./mobile/main')).renderMobile(root);
     return;
   }
   createRoot(root).render(<ErrorBoundary variant="app"><App /></ErrorBoundary>);
-});
+})();
