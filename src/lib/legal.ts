@@ -7,9 +7,11 @@
 // la section n'apparaît que quand la messagerie est ouverte (lib/features.ts).
 // 13/11/2026 (bis) : prénom et nom affichés aux membres connectés → date seule, TERMS_VERSION inchangé (Natsu : pas de
 // réacceptation).
+// 11/12/2026 : prénom et nom visibles aussi des visiteurs (Natsu, choix « Google compris ») → date seule, TERMS_VERSION
+// inchangé, comme le 13/11.
 export const LEGAL = {
   publisher: 'Oussama Hadder',
   contactEmail: 'contact@fidni.fr',
   site: 'https://fidni.fr',
-  updated: '13 novembre 2026',
+  updated: '11 décembre 2026',
 } as const;
