@@ -31,7 +31,7 @@ export interface Badge {
 export interface Identite {
   id: number;
   username: string;
-  /** « Prénom Nom » pour un membre connecté, sinon le pseudo (lib/nomAffiche). */
+  /** « Prénom Nom » (pour tous depuis le 11/12/2026), sinon le pseudo (lib/nomAffiche). */
   display_name?: string;
   avatar: string | null;
   role: Role;

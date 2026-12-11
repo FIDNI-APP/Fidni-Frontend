@@ -59,7 +59,7 @@ const FormSection: React.FC<{
           {visibility === 'public'
             ? <><Eye className="h-3 w-3" aria-hidden /> {t('Visible sur ton profil')}</>
             : visibility === 'membres'
-              ? <><Eye className="h-3 w-3" aria-hidden /> {t('Nom visible des membres')}</>
+              ? <><Eye className="h-3 w-3" aria-hidden /> {t('Nom visible de tous')}</>
               : <><Lock className="h-3 w-3" aria-hidden /> {t('Visible de toi seul')}</>}
         </span>
       </div>
@@ -343,7 +343,7 @@ export function EditProfile() {
 
           {/* ── Identité ── */}
           <FormSection id="identite" title={t('Identité')} visibility="membres"
-            hint={t('Ton prénom et ton nom s’affichent aux membres connectés à la place de ton pseudo. Le reste sert à tes feuilles d’exercices en PDF et à tes classes.')}>
+            hint={t('Ton prénom et ton nom s’affichent à tous à la place de ton pseudo. Le reste sert à tes feuilles d’exercices en PDF et à tes classes.')}>
             <IdentityFields value={identity} onChange={(v) => { setIdentity(v); setError(null); }} isTeacher={isTeacher} />
             {errorFor('identite')}
           </FormSection>
