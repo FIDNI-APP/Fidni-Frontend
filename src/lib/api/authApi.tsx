@@ -1,4 +1,4 @@
-import {api, clearTokens, storeTokens} from './apiClient';
+import {api, clearTokens, erreurPassagere, storeTokens} from './apiClient';
 import type { User } from '@/types';
 
 
@@ -103,8 +103,10 @@ export const getCurrentUser = async () => {
     const response = await api.get('/auth/user/');
     return response.data;
   } catch (error) {
+    // Serveur injoignable (mise en ligne en cours, réseau coupé) : la session existe toujours, l'appelant réessaiera.
+    // Ne PAS répondre « pas connecté » : l'élève se croyait déconnecté (Natsu, 15/12/2026).
+    if (localStorage.getItem('token') && erreurPassagere(error)) throw error;
     // Jeton refusé et non renouvelable : l'intercepteur de apiClient a déjà vidé la session.
-    console.error("Error getting current user:", error);
     return null;
   }
 };
