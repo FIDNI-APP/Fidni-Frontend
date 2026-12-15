@@ -27,6 +27,7 @@ import {
 import { canCreateContent } from '@/lib/features';
 import { t } from '@/i18n';
 import { trackAction, trackHubChoice } from '@/lib/usage';
+import { bacNationalDecouvert } from '@/components/layout/bacNouveau';
 import { LIST_SEO, NATIONAL, SECTION_OF, SECTION_TEXT, plural, type ContentKind } from './sections';
 
 /** Retour (« Précédent ») sur une page de dossiers : la même hauteur qu'au départ (comme ContentList). */
@@ -396,6 +397,9 @@ const YearsView: React.FC = () => {
   const [data, setData] = useState<YearFolders | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+
+  // Page ouverte : plus de « Nouveau » à côté de « Bac national » dans le menu.
+  useEffect(() => { bacNationalDecouvert(); }, []);
 
   useEffect(() => {
     let cancelled = false;

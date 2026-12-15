@@ -22,6 +22,7 @@ import { getClassLevels } from '@/lib/api';
 import { MEMBRES_OUVERT, canCreateContent, canSeeParcours, isModerator, isTeacherOrAdmin } from '@/lib/features';
 import type { User } from '@/types';
 import { useQuizNouveau } from '@/components/skilliq/annonce';
+import { useBacNouveau } from './bacNouveau';
 import { sectionHome, useHasClassroom, useDiscussionCount, useDefiMenu } from './nav';
 import { useAstucesOuvertes } from '@/components/astuces/etatAstuces';
 import LogoFidni from '@/assets/logo-fidni.svg';
@@ -42,7 +43,7 @@ interface NavItem {
   /** Rubrique rangée par niveaux : ses niveaux s'affichent dessous quand on y est (et seulement alors). */
   levels?: LevelBase;
   /** Pastille « Nouveau » tant que la page n'a pas été découverte (skilliq/annonce.ts). */
-  nouveau?: 'quiz';
+  nouveau?: 'quiz' | 'bac';
   /** Nombre de discussions sans réponse à son niveau (nav.ts). */
   compteur?: boolean;
   /** Défi du jour : pastille tant qu'il n'est pas fait, puis la série (nav.ts useDefiMenu). */
@@ -88,7 +89,7 @@ const WORK_GROUP: NavGroup = {
     { to: '/parcours', label: 'Parcours', icon: Route, match: ['/parcours', '/learning-path'] },
     { to: '/exercises', label: 'Exercices', icon: BookOpen, match: ['/exercises', '/exercise', '/new', '/edit'], exclude: NEW_CONTENT, levels: '/exercises' },
     { to: '/exams', label: 'Devoirs (DS)', icon: APlusIcon, match: ['/exams', '/exam'], exclude: ['/exams/nationaux', ...NEW_CONTENT], levels: '/exams' },
-    { to: '/exams/nationaux', label: 'Bac national', icon: Landmark, match: ['/exams/nationaux'] },
+    { to: '/exams/nationaux', label: 'Bac national', icon: Landmark, match: ['/exams/nationaux'], nouveau: 'bac' },
     { to: '/concours', label: 'Concours', icon: Trophy, match: ['/concours'] },
   ],
 };
@@ -437,6 +438,18 @@ const QuizNouveau: React.FC<{ place: 'dot' | 'droite' | 'point'; active: boolean
   );
 };
 
+/** « Nouveau » du Bac national (bacNouveau.ts) : mot sur fond jaune à droite du libellé (« Bac national » est court,
+ *  il tient dans 240 px), point jaune sur l'icône quand la barre est repliée. Même jaune en mode sombre. */
+const BacNouveau: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
+  if (!useBacNouveau()) return null;
+  if (collapsed) return <span className="absolute end-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-[#f2c94c] ring-2 ring-white" aria-label={t('nouveau')} />;
+  return (
+    <span className="ms-auto me-1 shrink-0 rounded-md bg-[#f2c94c] px-1.5 py-0.5 text-[11.5px] font-semibold text-[#3b2f0b]">
+      {t('Nouveau')}
+    </span>
+  );
+};
+
 /** Discussions sans réponse : à droite du libellé ; point doré quand la barre est repliée. */
 const DiscussionCount: React.FC<{ collapsed: boolean; active: boolean }> = ({ collapsed, active }) => {
   const n = useDiscussionCount();
@@ -534,8 +547,9 @@ const NavRow: React.FC<{
           plus haute que les autres ; à côté, le mot ne tient pas dans 240 px). Le mot reste dans le tiroir. */}
       {!collapsed && <span className="truncate">{t(item.label)}</span>}
       {item.beta && !collapsed && <span className="ms-auto rounded-full bg-gold-soft px-1.5 py-px text-[10.5px] font-semibold text-gold-strong">{t('bêta')}</span>}
-      {item.nouveau && !collapsed && !drawer && <QuizNouveau place="dot" active={active} />}
-      {item.nouveau && (collapsed || drawer) && <QuizNouveau place={collapsed ? 'point' : 'droite'} active={active} />}
+      {item.nouveau === 'quiz' && !collapsed && !drawer && <QuizNouveau place="dot" active={active} />}
+      {item.nouveau === 'quiz' && (collapsed || drawer) && <QuizNouveau place={collapsed ? 'point' : 'droite'} active={active} />}
+      {item.nouveau === 'bac' && <BacNouveau collapsed={collapsed} />}
       {item.compteur && <DiscussionCount collapsed={collapsed} active={active} />}
       {item.nonLus && <NonLusPastille collapsed={collapsed} active={active} />}
       {item.defi && <DefiPastille collapsed={collapsed} active={active} />}

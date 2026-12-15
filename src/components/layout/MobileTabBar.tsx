@@ -19,6 +19,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBreadcrumb } from '@/contexts/BreadcrumbContext';
 import { trackAction } from '@/lib/usage';
 import { useQuizNouveau } from '@/components/skilliq/annonce';
+import { useBacNouveau } from './bacNouveau';
 import { TABBAR_VAR, sectionHome, useDefiMenu, useMobileTabBarVisible } from './nav';
 import { t } from '@/i18n';
 import { BOITE_ACTIVE, MESSAGERIE_ACTIVE } from '@/lib/features';
@@ -43,6 +44,7 @@ export const MobileTabBar: React.FC<{ menuOpen: boolean; onOpenMenu: () => void 
   const { crumbs, section } = useBreadcrumb();
   const visible = useMobileTabBarVisible();
   const quizNouveau = useQuizNouveau().menu;
+  const bacNouveau = useBacNouveau();
   // Défi du jour pas encore fait : point doré sur « Menu », où se trouve son entrée.
   const defi = useDefiMenu();
   const defiAFaire = !!defi?.aujourdhui && !defi.fait;
@@ -150,6 +152,7 @@ export const MobileTabBar: React.FC<{ menuOpen: boolean; onOpenMenu: () => void 
             <span aria-hidden className={`relative ${pill(menuOpen)}`}>
               <Menu className="h-5 w-5" />
               {/* « Nouveau » dans le menu (quiz par chapitre, skilliq/annonce.ts) : on l'ouvre pour le voir. */}
+              {bacNouveau && !quizNouveau && !defiAFaire && <span className="absolute end-2 top-0.5 h-2.5 w-2.5 rounded-full bg-[#f2c94c] ring-2 ring-white" />}
               {(quizNouveau || defiAFaire) && <span className="absolute end-2 top-0.5 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-white" />}
             </span>
             <span>{t('Menu')}</span>
