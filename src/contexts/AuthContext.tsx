@@ -33,66 +33,87 @@ export const useAuth = () => {
 /** Comme useAuth, sans exiger le fournisseur (composants réutilisés hors de l'application : éditeurs, aperçus). */
 export const useAuthOptional = () => useContext(AuthContext);
 
+/**
+ * Dernier profil connu, gardé dans ce navigateur (15/12/2026, Natsu : des élèves se croyaient déconnectés après une
+ * mise en ligne). Pendant qu'une mise en ligne redémarre le serveur, /auth/user/ ne répond pas : avant, le site
+ * affichait alors l'élève en visiteur alors que sa session était intacte. Effacé à la déconnexion et quand la
+ * session est vraiment terminée.
+ */
+const MOI_KEY = 'fidni:moi';
+function lireMoi(): User | null {
+  try {
+    const v = localStorage.getItem(MOI_KEY);
+    return v && localStorage.getItem('token') ? { ...JSON.parse(v), isAuthenticated: true } : null;
+  } catch { return null; }
+}
+function garderMoi(u: User | null) {
+  try {
+    if (u) localStorage.setItem(MOI_KEY, JSON.stringify(u)); else localStorage.removeItem(MOI_KEY);
+  } catch { /* stockage indisponible */ }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUserState] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  
-  const refreshUser = async () => {
+
+  const setUser = (u: User | null) => { setUserState(u); garderMoi(u); };
+  const connecte = (data: Omit<User, 'isAuthenticated'>) => setUser({ ...data, isAuthenticated: true } as User);
+
+  /** 'ok' : réponse du serveur (connecté ou non) ; 'passager' : serveur injoignable, l'élève reste connecté. */
+  const chargerMoi = async (): Promise<'ok' | 'passager'> => {
     try {
       const userData = await getCurrentUser();
-      if (userData) {
-        setUser({
-          ...userData,
-          isAuthenticated: true
-        });
-      } else {
-        setUser(null);
-      }
-    } catch (error) {
-      console.error('Error refreshing user data:', error);
-      setUser(null);
+      if (userData) connecte(userData); else setUser(null);
+      return 'ok';
+    } catch {
+      // Mise en ligne en cours ou réseau coupé : on garde le profil affiché (ou le dernier connu).
+      setUserState((prev) => prev ?? lireMoi());
+      return 'passager';
     }
   };
-  
-  // Session impossible à renouveler (jeton de rafraîchissement expiré) : on repasse en visiteur.
+  const refreshUser = async () => { await chargerMoi(); };
+
+  // Session impossible à renouveler (jeton refusé par le serveur) : on repasse en visiteur.
   useEffect(() => {
     const onExpired = () => setUser(null);
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
-  // Charger l'utilisateur lors du montage initial
+  // Au démarrage : le profil. Serveur injoignable : on réessaie (2 s, 4 s, 8 s… jusqu'à 30 s d'écart) sans jamais
+  // déconnecter ; après deux essais, la page s'affiche avec le dernier profil connu.
   useEffect(() => {
-    const loadUser = async () => {
-      setIsLoading(true);
-      try {
-        await refreshUser();
-      } catch (error) {
-        console.error('Failed to load user:', error);
-      } finally {
-        setIsLoading(false);
-      }
+    let annule = false;
+    let minuteur: number | undefined;
+    const essayer = async (n: number) => {
+      const r = await chargerMoi();
+      if (annule) return;
+      if (r === 'ok' || !localStorage.getItem('token')) { setIsLoading(false); return; }
+      if (n >= 1) setIsLoading(false);
+      minuteur = window.setTimeout(() => { void essayer(n + 1); }, Math.min(30000, 2000 * 2 ** n));
     };
-    
-    loadUser();
+    setIsLoading(true);
+    void essayer(0);
+    return () => { annule = true; window.clearTimeout(minuteur); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  
+
   const login = async (identifier: string, password: string) => {
     setIsLoading(true);
     try {
       const data = await apiLogin(identifier, password);
       // La connexion renvoie déjà le profil : pas besoin d'une seconde requête.
-      if (data?.user) setUser({ ...data.user, isAuthenticated: true });
+      if (data?.user) connecte(data.user);
       else await refreshUser();
     } finally {
       setIsLoading(false);
     }
   };
-  
+
   const loginWithGoogle = async (credential: string, consents?: SignupConsents) => {
     // Pas de isLoading ici : un refus « consent_required » est attendu et ne doit pas faire clignoter l'app.
     const data = await apiLoginWithGoogle(credential, consents);
-    if (data?.user) setUser({ ...data.user, isAuthenticated: true });
+    if (data?.user) connecte(data.user);
     else await refreshUser();
     return data;
   };
