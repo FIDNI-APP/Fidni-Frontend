@@ -19,7 +19,7 @@ export const PAGES: { pattern: string; label: string; group: string }[] = [
   { pattern: '/lessons/:id', label: 'Page d’une leçon', group: 'Leçons' },
   { pattern: '/exams', label: 'Liste des examens', group: 'Examens' },
   { pattern: '/exams/nationaux', label: 'Examens nationaux', group: 'Examens' },
-  { pattern: '/exams/nationaux/:annee', label: 'Bac national : une année', group: 'Examens' },
+  { pattern: '/exams/nationaux/:annee', label: 'Bac national : une filière ou une année', group: 'Examens' },
   { pattern: '/exams/niveau/:level/:chapter?', label: 'Examens d’un niveau', group: 'Examens' },
   { pattern: '/exams/:id/pdf', label: 'Examen : impression', group: 'Examens' },
   { pattern: '/exams/:id', label: 'Page d’un examen', group: 'Examens' },
@@ -103,7 +103,7 @@ export type UsageAction =
   | 'quiz-refait' | 'quiz-dernier-resultat' | 'quiz-repris' | 'quiz-bandeau' | 'quiz-decouvert' | 'prog-periode' | 'prog-tuile' | 'prog-jour' | 'prog-temps-detail' | 'prog-point-faible' | 'prog-onglet' | 'nouveautes-vue' | 'nouveautes-finie' | 'nouveautes-cta' | 'nouveautes-passee' | 'mode-revision' | 'barre-mobile' | 'visite-auto' | 'visite-passee' | 'visite-finie'
   | 'signaler-ouvert' | 'auth-ouverte' | 'connexion-google'
   // Dossiers des listes (10/10/2026)
-  | 'dossier-niveau' | 'dossier-chapitre' | 'dossier-annee'
+  | 'dossier-niveau' | 'dossier-chapitre' | 'dossier-annee' | 'dossier-filiere' | 'bac-filiere' | 'bac-annee' | 'bac-periode' | 'bac-synthese'
   | 'dossier-devoir' | 'devoirs-par-numero' | 'devoirs-par-chapitre' | 'recherche-liste'
   // Ma progression refondue (13/10/2026) et bloc « Où j'en suis » de l'accueil
   | 'prog-objectif' | 'prog-objectif-exercice' | 'prog-fiche' | 'prog-chapitre' | 'prog-chapitre-action' | 'prog-calcul'

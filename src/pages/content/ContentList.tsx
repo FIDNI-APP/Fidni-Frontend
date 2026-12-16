@@ -17,7 +17,8 @@
 import { confirmer } from '@/lib/confirmer';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from 'react';
 import { Link, useSearchParams, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
-import { hubPath, type HubInfo } from '@/lib/api/hubApi';
+import { filierePath, hubPath, type HubInfo, type NationalFiliere } from '@/lib/api/hubApi';
+import { NationalBar } from '@/components/content/national/NationalBar';
 import {
   Plus,
   BookOpen,
@@ -139,6 +140,10 @@ interface ContentListProps {
   national?: boolean;
   /** Dossier d'une année du Bac national (/exams/nationaux/:annee) : « 2024 », ou « aucune » (sans année). */
   nationalYear?: string;
+  /** Page d'une filière du Bac national (/exams/nationaux/2eme-bac-sm, 15/12/2026) : niveau imposé, frise des années. */
+  nationalFiliere?: NationalFiliere;
+  /** Toutes les filières (onglets pour passer de l'une à l'autre). */
+  filieres?: NationalFiliere[];
 }
 
 type FilterState = ListFilters;
@@ -222,8 +227,11 @@ export const ContentList: React.FC<ContentListProps> = ({
   hub,
   national = false,
   nationalYear,
+  nationalFiliere,
+  filieres,
 }) => {
   const isNationalSection = contentType === 'exam' && national;
+  const filiere = isNationalSection ? nationalFiliere ?? null : null;
   // Dossier d'une année du Bac national : la liste de l'année (le filtre « Année du Bac » disparaît).
   const yearFolder = isNationalSection && nationalYear ? nationalYear : null;
   const yearLabel = yearFolder === 'aucune' ? t('Année non précisée') : t('Bac {year}', { year: yearFolder });
@@ -261,7 +269,7 @@ export const ContentList: React.FC<ContentListProps> = ({
     const list = (name: string) => searchParams.get(name)?.split(',').filter(Boolean) ?? null;
     const isNationalExamParam = searchParams.get('isNationalExam');
     // Page par niveau / chapitre : le niveau et le chapitre viennent de l'adresse, pas des paramètres.
-    const hubLevels = hub ? [String(hub.level.id)] : [];
+    const hubLevels = hub ? [String(hub.level.id)] : filiere ? [String(filiere.id)] : [];
     const hubChapters = hub?.chapter ? [String(hub.chapter.id)] : [];
     return {
       classLevels: list('classLevels') ?? hubLevels,
@@ -284,10 +292,11 @@ export const ContentList: React.FC<ContentListProps> = ({
 
   const [filters, setFilters] = useState<FilterState>(getInitialFilters);
   // Filtres imposés par la page de niveau / chapitre (pas d'étiquette « Retirer » pour eux).
+  const filiereId = filiere?.id;
   const fixed = useMemo(() => (hub ? {
     classLevels: [String(hub.level.id)],
     chapters: hub.chapter ? [String(hub.chapter.id)] : [],
-  } : undefined), [hub]);
+  } : filiereId ? { classLevels: [String(filiereId)], chapters: [] } : undefined), [hub, filiereId]);
 
   // Niveau / chapitre choisi en ouvrant sa page depuis le site (pas une arrivée directe : location.key « default »).
   const hubLevelId = hub?.level.id;
@@ -405,8 +414,8 @@ export const ContentList: React.FC<ContentListProps> = ({
   // sans lui, « ‹ Exercices » renvoyait l'élève… sur la page de son niveau).
   const { setCrumbs } = useBreadcrumb();
   useEffect(() => {
-    if (yearFolder) {
-      setCrumbs([{ label: t(NATIONAL.title), to: '/exams/nationaux' }, { label: yearLabel ?? '' }], '/exams/nationaux');
+    if (yearFolder || filiere) {
+      setCrumbs([{ label: t(NATIONAL.title), to: '/exams/nationaux' }, { label: (filiere ? filiere.name : yearLabel) ?? '' }], '/exams/nationaux');
       return () => setCrumbs(null);
     }
     if (!hub) return;
@@ -416,7 +425,7 @@ export const ContentList: React.FC<ContentListProps> = ({
       ? [root, { label: hub.level.name, to: hub.level.url }, { label: folder }]
       : [root, { label: hub.level.name }], config.basePath);
     return () => setCrumbs(null);
-  }, [hub, config.title, config.basePath, allLevelsPath, setCrumbs, yearFolder, yearLabel, devoirLabel]);
+  }, [hub, config.title, config.basePath, allLevelsPath, setCrumbs, yearFolder, yearLabel, devoirLabel, filiere]);
 
   const [showAllSolutions] = useState(false);
   const [itemProgress, setItemProgress] = useState<Record<string, Record<string, AssessmentStatus>>>({});
@@ -622,8 +631,8 @@ export const ContentList: React.FC<ContentListProps> = ({
     if (unfiledOnly) params.set('sansChapitre', 'true');
     if (listSearch) params.set('q', listSearch);
 
-    // Dossier d'un devoir : on y reste, chapitre compris (le niveau est celui du dossier).
-    if (devoirSlug) {
+    // Dossier d'un devoir ou filière du Bac national : on y reste, chapitre compris (le niveau est celui de la page).
+    if (devoirSlug || filiere) {
       params.delete('classLevels');
       setFilters(newFilters);
       setSearchParams(params, { replace: true });
@@ -677,7 +686,7 @@ export const ContentList: React.FC<ContentListProps> = ({
     }
     setSearchParams(params, { replace: true });
     scrollToList();
-  }, [sortBy, setSearchParams, searchParams, hub, location.pathname, navigate, config.basePath, contentType, isNationalSection, scrollToList, unfiledOnly, devoirSlug, listSearch]);
+  }, [sortBy, setSearchParams, searchParams, hub, location.pathname, navigate, config.basePath, contentType, isNationalSection, scrollToList, unfiledOnly, devoirSlug, listSearch, filiere]);
 
   const handleSearch = useCallback((q: string) => {
     if (q === listSearch) return;
@@ -1149,9 +1158,10 @@ export const ContentList: React.FC<ContentListProps> = ({
   const crumbs: Crumb[] = hub
     ? [{ label: t(config.title), to: allLevelsPath }, ...(hub.chapter || devoir ? [{ label: hub.level.name, to: hub.level.url }] : [])]
     : isNationalSection
-      ? (yearFolder ? [{ label: t(NATIONAL.title), to: '/exams/nationaux' }] : [{ label: t('Toutes les années'), to: '/exams/nationaux' }])
+      ? (yearFolder || filiere ? [{ label: t(NATIONAL.title), to: '/exams/nationaux' }] : [{ label: t('Toutes les filières'), to: '/exams/nationaux' }])
       : [{ label: t('Tous les niveaux'), to: allLevelsPath }];
   const pageTitle = hub ? hub.h1
+    : filiere ? t('Bac national – {f}', { f: filiere.name })
     : yearFolder ? (yearFolder === 'aucune' ? t('Bac national : année non précisée') : t('Bac national {year}', { year: yearFolder }))
       : isNationalSection ? t(NATIONAL.title) : unfiledOnly ? t('{title} sans chapitre', { title: t(config.title) }) : t(config.title);
 
@@ -1210,6 +1220,10 @@ export const ContentList: React.FC<ContentListProps> = ({
       {/* Mêmes titres que les pages pré-remplies par le serveur (backend/src/config/seo.py). */}
       {hub ? (
         <SEO title={hub.title} description={hub.description} canonicalUrl={hub.url} noindex={!hub.indexable} />
+      ) : filiere ? (
+        <SEO title={`Bac national ${filiere.name} : sujets de maths corrigés – Maroc | Fidni`}
+          description={`Sujets du Bac national de mathématiques (${filiere.name}), avec corrigé détaillé et épreuve chronométrée.`}
+          canonicalUrl={filierePath(filiere.slug)} noindex={!isLoading && totalCount === 0 && !hasListParams(location.search)} />
       ) : yearFolder ? (
         <SEO title={`${yearFolder === 'aucune' ? 'Bac national, année non précisée' : `Bac national ${yearFolder}`} : sujets de maths corrigés – Maroc | Fidni`}
           description={NATIONAL.seoDescription} canonicalUrl={`/exams/nationaux/${yearFolder}`}
@@ -1224,10 +1238,17 @@ export const ContentList: React.FC<ContentListProps> = ({
         crumbs={crumbs}
         title={pageTitle}
         // Dossier d'un devoir : « Devoir surveillé n° 2 du semestre 1 » en grand, le niveau en petit.
-        emphasis={hub ? (hub.chapter?.name ?? (devoir ? hub.h1.split(' – ')[0] : hub.level.name)) : null}
+        emphasis={hub ? (hub.chapter?.name ?? (devoir ? hub.h1.split(' – ')[0] : hub.level.name)) : filiere ? filiere.name : null}
         summary={summary}
         actions={headerActions}
       />
+
+      {/* Filière du Bac national : passer à l'autre filière, choisir une année ou un intervalle. */}
+      {filiere && (
+        <NationalBar filieres={filieres?.length ? filieres : [filiere]} current={filiere}
+          dateStart={filters.dateStart ?? null} dateEnd={filters.dateEnd ?? null}
+          onYears={(a, b) => handleFilterChange({ ...filters, dateStart: a, dateEnd: b })} />
+      )}
 
       {/* Dossier vide : rien à filtrer ni à trier. */}
       {!(hub && hub.count === 0) && <HorizontalFilterBar
@@ -1237,7 +1258,7 @@ export const ContentList: React.FC<ContentListProps> = ({
         sortBy={sortBy}
         onSortChange={handleSortChange}
         nationalSection={isNationalSection}
-        inFolder={hub?.chapter ? 'chapter' : devoir ? 'devoir' : yearFolder ? 'year' : undefined}
+        inFolder={hub?.chapter ? 'chapter' : devoir ? 'devoir' : yearFolder ? 'year' : filiere ? 'filiere' : undefined}
         nationalYear={yearFolder ?? undefined}
         devoir={devoirSlug}
         chapterChoices={devoir?.chapters}

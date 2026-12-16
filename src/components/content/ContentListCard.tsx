@@ -115,6 +115,20 @@ const moreLabel = (kind: ListKind, structure: PreviewStructure, total?: number):
   return null;
 };
 
+const EXERCICES_SHOWN = 4;
+
+/** Sujet du Bac national : ses exercices et leurs points, comme la synthèse de la page du sujet. */
+const NationalPreview: React.FC<{ exercices: NonNullable<ExamListItem['exercices']> }> = ({ exercices }) => (
+  <ol className="flex flex-col gap-1">
+    {exercices.slice(0, EXERCICES_SHOWN).map((e) => (
+      <li key={e.nom} className="flex min-w-0 items-baseline justify-between gap-3">
+        <span className="truncate"><span className="font-semibold text-ink">{e.nom}</span>{e.domaine && <> · {e.domaine}</>}</span>
+        {e.points > 0 && <span className="fd-nums shrink-0 text-[12px] text-ink-faint">{e.points > 1 ? t('{n} pts', { n: String(e.points).replace('.', ',') }) : t('{n} pt', { n: String(e.points).replace('.', ',') })}</span>}
+      </li>
+    ))}
+  </ol>
+);
+
 const ExamPreview: React.FC<{ structure: PreviewStructure }> = ({ structure }) => {
   const parts = examParts(structure);
   if (!parts.length) return <ExercisePreview structure={structure} />;
@@ -169,7 +183,8 @@ export const ContentListCard: React.FC<ContentListCardProps> = ({
   const progress = progressOf(content);
   const started = contentType === 'lesson' ? null : questionProgress(content);
   const canManage = user?.id === content.author?.id || isModerator(user);
-  const chapter = hideChapter ? null : chapterLabel(content, levelSlug);
+  // Bac national (16/12/2026) : pas de chapitre, un sujet couvre presque tout le programme.
+  const chapter = hideChapter || (content as ExamListItem).is_national_exam ? null : chapterLabel(content, levelSlug);
   // Numéro dans le chapitre (15/11/2026) : « #12 » devant le titre depuis le 17/11/2026.
   const numero = numeroOf(content, levelSlug);
   const chapterTo = chapterHref(content, contentType, levelSlug);
@@ -227,7 +242,10 @@ export const ContentListCard: React.FC<ContentListCardProps> = ({
 
   // « Nouveau » : calculé une fois (lit le stockage du navigateur).
   const isNew = useMemo(() => isNewContent(content as { id: string | number; created_at?: string }), [content]);
-  const more = structure ? moreLabel(contentType, structure, exam?.section_count) : null;
+  const exercices = exam?.is_national_exam && exam.exercices?.length ? exam.exercices : null;
+  const enPlus = exercices ? exercices.length - EXERCICES_SHOWN : 0;
+  const more = exercices ? (enPlus > 0 ? (enPlus > 1 ? t('+ {n} autres', { n: enPlus }) : t('+ {n} autre', { n: enPlus })) : null)
+    : structure ? moreLabel(contentType, structure, exam?.section_count) : null;
   // Théorèmes du contenu : étiquettes au bas de la carte, au-dessus des « j'aime ».
   const hasTheorems = contentType !== 'lesson' && (content.theorems?.length ?? 0) > 0;
   // Devoir : son étiquette (« DS n° 3 · 2025-2026 ») prend de la place en haut ; le chapitre s'abrège (nom entier au survol).
@@ -318,7 +336,8 @@ export const ContentListCard: React.FC<ContentListCardProps> = ({
             {/* Fondu seulement pour un énoncé (longueur libre) ; sujet et leçon montrent un nombre fixe de lignes. */}
             {/* Avec la rangée des théorèmes en bas, l'aperçu raccourcit d'autant : la carte garde sa hauteur. */}
             <div className={bounded ? 'max-h-[160px] overflow-hidden' : 'fd-card-preview-clip'} style={hasTheorems ? { maxHeight: bounded ? 128 : 104 } : undefined}>
-              {contentType === 'exam' ? <ExamPreview structure={structure} />
+              {exercices ? <NationalPreview exercices={exercices} />
+                : contentType === 'exam' ? <ExamPreview structure={structure} />
                 : contentType === 'lesson' ? <LessonPreview structure={structure} />
                 : <ExercisePreview structure={structure} />}
             </div>

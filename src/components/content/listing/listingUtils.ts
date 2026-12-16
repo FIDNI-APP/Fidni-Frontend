@@ -131,7 +131,8 @@ export function facts(item: ListItem, kind: ListKind): string[] {
   if (kind === 'exam') {
     const exam = item as ExamListItem;
     // En mode Cartes la structure est tronquée : le nombre de parties vient du serveur quand il le donne.
-    const parts = exam.section_count
+    // Bac national : les exercices, pas leurs parties (« Exercice 1 — Partie I »).
+    const parts = (exam.exercices?.length || undefined) ?? exam.section_count
       ?? (Array.isArray(s?.blocks) ? s.blocks.filter((b) => b?.type === 'section').length : 0);
     if (parts) out.push(parts > 1 ? t('{n} exercices', { n: parts }) : t('{n} exercice', { n: parts }));
     if (exam.total_points) out.push(t('{n} points', { n: exam.total_points }));
