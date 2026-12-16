@@ -89,15 +89,42 @@ export interface LevelFolders { section: HubSection; type: string; subject: stri
 
 /** Dossier d'une année du Bac national (GET /api/hubs/nationaux/) ; year = null : sujets sans année. */
 export interface YearFolder { year: number | null; count: number; levels: string[] }
-export interface YearFolders { subject: string | null; years: YearFolder[] }
+/** Filière du Bac national (15/12/2026) : niveau, sujets et années (la plus récente d'abord, null = sans année). */
+export interface NationalFiliere {
+  id: number;
+  name: string;
+  slug: string;
+  count: number;
+  years: { year: number | null; count: number }[];
+}
+export interface YearFolders {
+  subject: string | null;
+  years: YearFolder[];
+  /** Absent d'un serveur plus ancien. */
+  filieres?: NationalFiliere[];
+}
 
 export const getLevelFolders = async (section: HubSection) =>
   (await api.get('/hubs/niveaux/', { params: { section } })).data as LevelFolders;
 
 export const getNationalYears = async () => (await api.get('/hubs/nationaux/')).data as YearFolders;
 
+// Bac national gardé 5 min dans l'onglet : passer d'une filière à l'autre ou revenir au choix ne recharge rien.
+let nationauxMemo: { at: number; data: YearFolders } | null = null;
+export const peekNationalYears = () => (nationauxMemo && Date.now() - nationauxMemo.at < 5 * 60_000 ? nationauxMemo.data : null);
+export const getNationalYearsCached = async () => {
+  const hit = peekNationalYears();
+  if (hit) return hit;
+  const data = await getNationalYears();
+  nationauxMemo = { at: Date.now(), data };
+  return data;
+};
+
 /** Adresse du dossier d'une année du Bac national (« aucune » : sujets sans année). */
 export const yearPath = (year: number | null) => `/exams/nationaux/${year ?? 'aucune'}`;
+
+/** Page d'une filière du Bac national : /exams/nationaux/2eme-bac-sm. */
+export const filierePath = (slug: string) => `/exams/nationaux/${slug}`;
 
 export const getHub = async (section: string, level: string, chapter?: string) =>
   (await api.get('/hubs/', { params: { section, level, chapter: chapter || undefined } })).data as HubInfo;

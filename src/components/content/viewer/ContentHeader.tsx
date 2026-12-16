@@ -18,7 +18,8 @@ import type { ContentEnseignant, ContentExercise, ContentExam, ContentLesson, Nu
 import { enseignantHref } from '@/components/content/listing/CardDetails';
 import { EnseignantsPicker } from './EnseignantsPicker';
 import { useAuth } from '@/contexts/AuthContext';
-import { hubPath } from '@/lib/api/hubApi';
+import { filierePath, hubPath, slugify } from '@/lib/api/hubApi';
+import { filiereBac } from '@/components/content/national/filieres';
 import { studentLevelSlug } from '@/components/layout/nav';
 import { DifficultyChip } from '@/components/content/listing/ListingParts';
 import { trackAction, trackEnseignantClick } from '@/lib/usage';
@@ -116,7 +117,11 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
   const from = (location.state as { from?: string } | null)?.from;
   const hub = contentHub(content, levelFromState(location.state) ?? studentLevelSlug(user));
   const back = (() => {
-    if (isNational) return { to: '/exams/nationaux', label: t('Bac national') };
+    if (isNational) {
+      // Sujet national : la page de sa filière (15/12/2026), sinon le choix des filières.
+      const lv = content.class_levels?.find((l) => filiereBac(l.name));
+      return lv ? { to: filierePath(slugify(lv.name)), label: lv.name } : { to: '/exams/nationaux', label: t('Bac national') };
+    }
     const { level, chapter } = hub;
     const section = basePath.replace(/^\//, '');
     if (level && chapter) return { to: hubPath(section, level.slug, chapter.slug), label: chapter.name };
@@ -270,7 +275,8 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
       {/* Repère, titre, infos */}
       <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] font-medium text-ink-faint sm:mt-4">
         <span>{kind}</span>
-        {chapters.slice(0, 2).map((ch) => (
+        {/* Bac national : pas de chapitre, un sujet couvre presque tout le programme. */}
+        {!isNational && chapters.slice(0, 2).map((ch) => (
           <React.Fragment key={ch.id}>
             <span aria-hidden className="text-gold-line">·</span>
             {levelUrl && ch.slug && chapterAtLevel(ch)
@@ -278,7 +284,7 @@ export const ContentHeader: React.FC<ContentHeaderProps> = ({
               : <span>{ch.name}</span>}
           </React.Fragment>
         ))}
-        {chapters.length > 2 && <span className="text-gold-strong/70">+{chapters.length - 2}</span>}
+        {!isNational && chapters.length > 2 && <span className="text-gold-strong/70">+{chapters.length - 2}</span>}
         {level && (
           <>
             <span aria-hidden className="text-gold-line">·</span>

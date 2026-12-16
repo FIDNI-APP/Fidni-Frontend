@@ -4,7 +4,7 @@
  *                 arrive directement dans son niveau ; « ?niveau=tous » montre tous les niveaux.
  *  - `chapters` : /…/niveau/:level — un dossier par chapitre du programme ; un chapitre sans contenu est
  *                 un dossier grisé, « Vide pour l'instant », non cliquable.
- *  - `years`    : /exams/nationaux — un dossier par année du Bac national.
+ *  - `years`    : /exams/nationaux — le choix de la filière (15/12/2026 ; avant : un dossier par année).
  * Dans un dossier de chapitre ou d'année, les « fichiers » sont les cartes habituelles (ContentList).
  * Données : GET /api/hubs/niveaux/, /api/hubs/ (folders), /api/hubs/nationaux/ (backend caracteristics/hubs.py).
  * 11/10/2026 : même en-tête que la liste (FolderHeader : chemin, titre, une ligne, liens), la présentation pour
@@ -21,9 +21,10 @@ import { SEO } from '@/components/layout/SEO';
 import { CatchUpBanner } from '@/components/content/listing/CatchUpBanner';
 import { FolderGrid, FolderSkeleton, type FolderGroup } from '@/components/content/folders/FolderGrid';
 import {
-  getHub, getLevelFolders, getNationalYears, hubPath, profileLevel, yearPath,
-  type HubDevoirGroup, type HubFolder, type HubInfo, type LevelFolders, type YearFolders,
+  filierePath, getHub, getLevelFolders, getNationalYearsCached, hubPath, peekNationalYears, profileLevel, yearPath,
+  type HubDevoirGroup, type HubFolder, type HubInfo, type LevelFolders, type NationalFiliere, type YearFolders,
 } from '@/lib/api/hubApi';
+import { dureeTexte, filiereBac } from '@/components/content/national/filieres';
 import { canCreateContent } from '@/lib/features';
 import { t } from '@/i18n';
 import { trackAction, trackHubChoice } from '@/lib/usage';
@@ -47,7 +48,7 @@ function useScrollMemory(ready: boolean) {
   }, [key]);
 }
 
-const ErrorBox: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
+export const ErrorBox: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
   <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#f0d5d1] bg-[#fbecea] px-4 py-3">
     <p className="flex-1 text-[13.5px] font-medium text-[#a23b34]">{t('Les dossiers n’ont pas pu se charger. Vérifie ta connexion.')}</p>
     <button type="button" onClick={onRetry} className="fd-btn-ghost min-h-10">
@@ -391,10 +392,50 @@ const ChaptersView: React.FC<{ kind: ContentKind; hub: HubInfo; onProgress?: () 
   );
 };
 
-/* ───────────────────────── Bac national : années ───────────────────────── */
+/* ───────────────────────── Bac national : filières ───────────────────────── */
 
-const YearsView: React.FC = () => {
-  const [data, setData] = useState<YearFolders | null>(null);
+/** Carte d'une filière, à la manière de l'en-tête d'un sujet national : la filière, puis sujets, durée, coefficient. */
+const FiliereCard: React.FC<{ f: NationalFiliere; mine: boolean }> = ({ f, mine }) => {
+  const info = filiereBac(f.name);
+  const dated = f.years.map((y) => y.year).filter((y): y is number => y != null);
+  const lo = dated.length ? Math.min(...dated) : null;
+  const hi = dated.length ? Math.max(...dated) : null;
+  const sessions = lo == null ? null : lo === hi ? t('Session {y}', { y: lo }) : t('Sessions {a} à {b}', { a: lo, b: hi! });
+  const cell = 'flex flex-col gap-0.5 px-4 py-3 sm:px-5';
+  const label = 'text-[12px] font-medium text-ink-faint';
+  const value = 'fd-nums text-[17px] font-semibold text-ink';
+  return (
+    <Link to={filierePath(f.slug)} onClick={() => trackAction('dossier-filiere')}
+      aria-label={t('{name} : {count}', { name: f.name, count: plural(f.count, ['sujet', 'sujets']) })}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition-colors hover:border-[#cfc9bf] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper">
+      <div className="relative px-4 pb-4 pt-4 sm:px-5 sm:pt-5">
+        <p className="text-[12.5px] text-ink-faint">{t('Examen national unifié du baccalauréat')}</p>
+        <p className="fd-display mt-1.5 text-ink" style={{ fontSize: 'clamp(24px, 2.6vw, 30px)', lineHeight: 1.1 }}>{f.name}</p>
+        {info && <p className="mt-1 text-[14px] text-ink-soft">{info.officiel}</p>}
+        {mine && (
+          <span className="absolute end-4 top-4 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-semibold text-brand-hover sm:end-5 sm:top-5">{t('Ta filière')}</span>
+        )}
+      </div>
+      <div className="grid grid-cols-3 divide-x divide-line border-y border-line rtl:divide-x-reverse">
+        <div className={cell}><span className={label}>{t('Sujets')}</span><span className={value}>{f.count}</span></div>
+        <div className={cell}><span className={label}>{t('Durée')}</span><span className={value}>{info ? dureeTexte(info.minutes) : '–'}</span></div>
+        <div className={cell}><span className={label}>{t('Coefficient')}</span><span className={value}>{info ? info.coefficient : '–'}</span></div>
+      </div>
+      <div className="mt-auto flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <span className="fd-nums text-[13px] text-ink-faint">{sessions}</span>
+        <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand-hover">
+          {t('Voir les sujets')}
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 motion-reduce:transform-none" aria-hidden />
+        </span>
+      </div>
+    </Link>
+  );
+};
+
+const NationalView: React.FC = () => {
+  const { user } = useAuth();
+  const myLevel = profileLevel(user);
+  const [data, setData] = useState<YearFolders | null>(peekNationalYears);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -404,16 +445,20 @@ const YearsView: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     setError(false);
-    getNationalYears()
+    getNationalYearsCached()
       .then((d) => { if (!cancelled) setData(d); })
       .catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; };
   }, [attempt]);
   useScrollMemory(!!data);
 
-  const groups: FolderGroup[] = data ? [{
+  const filieres = data?.filieres ?? null;
+  const years = data?.years ?? [];
+  const total = data ? years.reduce((n, y) => n + y.count, 0) : 0;
+  // Serveur plus ancien (sans filières) : les dossiers par année, comme avant.
+  const yearGroups: FolderGroup[] = [{
     title: null,
-    items: data.years.map((y) => ({
+    items: years.map((y) => ({
       key: y.year ?? 'aucune',
       name: y.year ? t('Bac {year}', { year: y.year }) : t('Année non précisée'),
       to: yearPath(y.year),
@@ -422,23 +467,43 @@ const YearsView: React.FC = () => {
       sub: y.levels.length ? y.levels.join(' · ') : undefined,
       onOpen: () => trackAction('dossier-annee'),
     })),
-  }] : [];
-  const total = data ? data.years.reduce((n, y) => n + y.count, 0) : 0;
+  }];
+  const datedYears = years.filter((y) => y.year != null);
 
   return (
     <Page width="wide">
       <SEO title={NATIONAL.seoTitle} description={NATIONAL.seoDescription} canonicalUrl="/exams/nationaux"
-        noindex={!!data && data.years.length === 0} />
+        noindex={!!data && years.length === 0} />
       <FolderHeader title={t(NATIONAL.title)} count={data ? total : null}
-        summary={<p>{t(NATIONAL.subtitle)} {t('Un dossier par année.')}</p>}
+        summary={<p>{t(NATIONAL.subtitle)} {filieres ? t('Choisis ta filière.') : t('Un dossier par année.')}</p>}
         actions={<CreateButton kind="exam" />} />
       {error ? <ErrorBox onRetry={() => setAttempt((n) => n + 1)} />
-        : !data ? <FolderSkeleton n={6} />
-          : data.years.length === 0 ? (
+        : !data ? <FolderSkeleton n={2} />
+          : years.length === 0 ? (
             <EmptyState icon={Landmark} tone="gold" title={t('Les sujets nationaux arrivent bientôt')}
               text={t('Bientôt ici : les sujets du Bac national corrigés.')}
               action={<Link to="/exams" className="fd-btn-primary min-h-10">{t('Voir les devoirs surveillés')}</Link>} />
-          ) : <FolderGrid groups={groups} label={t('Années du Bac national')} />}
+          ) : filieres && filieres.length > 0 ? (
+            <>
+              <ul className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2" aria-label={t('Filières du Bac national')}>
+                {filieres.map((f) => (
+                  <li key={f.id}><FiliereCard f={f} mine={myLevel?.slug === f.slug} /></li>
+                ))}
+              </ul>
+              {/* Une année, toutes filières : les anciennes adresses restent (liens, moteurs de recherche). */}
+              {datedYears.length > 0 && (
+                <nav aria-label={t('Par année')} className="mt-7 flex flex-wrap items-center gap-2 text-[13px] text-ink-faint">
+                  <span className="pe-1">{t('Par année, toutes filières :')}</span>
+                  {datedYears.map((y) => (
+                    <Link key={y.year} to={yearPath(y.year)} onClick={() => trackAction('dossier-annee')}
+                      className="fd-nums inline-flex min-h-9 items-center rounded-full border border-line bg-white px-3 font-medium text-ink-soft hover:border-[#cfc9bf] hover:text-ink">
+                      {y.year}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+            </>
+          ) : <FolderGrid groups={yearGroups} label={t('Années du Bac national')} />}
     </Page>
   );
 };
@@ -449,7 +514,7 @@ type Props =
   | { view: 'years' };
 
 export const ContentFolders: React.FC<Props> = (props) => {
-  if (props.view === 'years') return <YearsView />;
+  if (props.view === 'years') return <NationalView />;
   if (props.view === 'chapters') return <ChaptersView kind={props.contentType} hub={props.hub} onProgress={props.onProgress} />;
   return <LevelsView kind={props.contentType} />;
 };

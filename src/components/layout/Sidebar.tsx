@@ -19,6 +19,7 @@ import { useMessagerieFacultative } from '@/contexts/MessagerieContext';
 import { useBreadcrumb } from '@/contexts/BreadcrumbContext';
 import { useOpenSignup } from '@/components/auth/SignupPrompt';
 import { getClassLevels } from '@/lib/api';
+import { filierePath, getNationalYearsCached, peekNationalYears, type NationalFiliere } from '@/lib/api/hubApi';
 import { MEMBRES_OUVERT, canCreateContent, canSeeParcours, isModerator, isTeacherOrAdmin } from '@/lib/features';
 import type { User } from '@/types';
 import { useQuizNouveau } from '@/components/skilliq/annonce';
@@ -42,6 +43,8 @@ interface NavItem {
   exclude?: string[];
   /** Rubrique rangée par niveaux : ses niveaux s'affichent dessous quand on y est (et seulement alors). */
   levels?: LevelBase;
+  /** Bac national : ses filières s'affichent dessous, comme les niveaux d'une rubrique. */
+  filieres?: boolean;
   /** Pastille « Nouveau » tant que la page n'a pas été découverte (skilliq/annonce.ts). */
   nouveau?: 'quiz' | 'bac';
   /** Nombre de discussions sans réponse à son niveau (nav.ts). */
@@ -89,7 +92,16 @@ const WORK_GROUP: NavGroup = {
     { to: '/parcours', label: 'Parcours', icon: Route, match: ['/parcours', '/learning-path'] },
     { to: '/exercises', label: 'Exercices', icon: BookOpen, match: ['/exercises', '/exercise', '/new', '/edit'], exclude: NEW_CONTENT, levels: '/exercises' },
     { to: '/exams', label: 'Devoirs (DS)', icon: APlusIcon, match: ['/exams', '/exam'], exclude: ['/exams/nationaux', ...NEW_CONTENT], levels: '/exams' },
-    { to: '/exams/nationaux', label: 'Bac national', icon: Landmark, match: ['/exams/nationaux'], nouveau: 'bac' },
+  ],
+};
+
+// Préparer (16/12/2026, Natsu) : les épreuves officielles à part de l'entraînement de l'année. Le Bac national
+// déplie ses filières.
+const PREPARE_GROUP: NavGroup = {
+  title: 'Préparer',
+  tour: 'nav-preparer',
+  items: [
+    { to: '/exams/nationaux', label: 'Bac national', icon: Landmark, match: ['/exams/nationaux'], nouveau: 'bac', filieres: true },
     { to: '/concours', label: 'Concours', icon: Trophy, match: ['/concours'] },
   ],
 };
@@ -168,6 +180,9 @@ function useLevels(): Level[] | null {
 
 /** Adresse d'une page de niveau (/exercises/niveau/2eme-bac-sm[/chapitre]) : le slug du niveau. */
 const NIVEAU_RE = /^\/(?:exercises|lessons|exams)\/niveau\/([^/?#]+)/;
+
+/** Page d'une filière du Bac national (/exams/nationaux/2eme-bac-sm), pas d'une année (/2026, /aucune). */
+const FILIERE_RE = /^\/exams\/nationaux\/(?!\d{4}(?:[/?#]|$)|aucune)([^/?#]+)/;
 
 /* ────── Barre latérale (ordinateur) + tiroir (téléphone) ────── */
 
@@ -292,13 +307,13 @@ const SidebarInner: React.FC<{
       .map((it) => (it.beta && !equipe ? { ...it, beta: false } : it)) });
     const work = { ...WORK_GROUP, items: WORK_GROUP.items.filter((it) => showParcours || it.to !== '/parcours') };
     const follow = beta(FOLLOW_GROUP);
-    if (!isAuthenticated) return [HOME_GROUP, work, { ...COMMUNITY_GROUP, items: COMMUNITY_GROUP.items.filter((it) => !it.membres) }];
+    if (!isAuthenticated) return [HOME_GROUP, work, PREPARE_GROUP, { ...COMMUNITY_GROUP, items: COMMUNITY_GROUP.items.filter((it) => !it.membres) }];
     if (teacherTools) {
       // « Ajouter un contenu » : l'équipe seulement pour l'instant (12/10/2026).
       const tools = { ...TEACHER_GROUP, items: TEACHER_GROUP.items.filter((it) => canCreate || it.to !== '/exercises/new') };
-      return [HOME_GROUP, work, COMMUNITY_GROUP, tools, follow];
+      return [HOME_GROUP, work, PREPARE_GROUP, COMMUNITY_GROUP, tools, follow];
     }
-    return hasClassroom ? [HOME_GROUP, work, COMMUNITY_GROUP, follow, CLASS_GROUP] : [HOME_GROUP, work, COMMUNITY_GROUP, follow];
+    return hasClassroom ? [HOME_GROUP, work, PREPARE_GROUP, COMMUNITY_GROUP, follow, CLASS_GROUP] : [HOME_GROUP, work, PREPARE_GROUP, COMMUNITY_GROUP, follow];
   }, [isAuthenticated, showParcours, hasClassroom, teacherTools, canCreate, equipe, astucesOuvertes]);
 
   // Section imposée par la page (ex. un sujet du Bac national, sous /exams/123 comme un DS) :
@@ -330,6 +345,12 @@ const SidebarInner: React.FC<{
       if (m) return m[1];
     }
     return null;
+  }, [location.pathname, crumbs]);
+
+  // Filière du Bac national ouverte (adresse, sinon fil d'Ariane d'un sujet).
+  const openFiliere = useMemo(() => {
+    const read = (p?: string) => p?.match(FILIERE_RE)?.[1];
+    return read(location.pathname) ?? crumbs?.map((c) => read(c.to)).find(Boolean) ?? null;
   }, [location.pathname, crumbs]);
 
   return (
@@ -371,6 +392,8 @@ const SidebarInner: React.FC<{
                   {item.levels && !collapsed ? (
                     <LevelSection item={item} base={item.levels} href={href} active={active} drawer={drawer}
                       levels={levels} openLevel={openLevel} onNavigate={onClose} />
+                  ) : item.filieres && !collapsed ? (
+                    <FiliereSection item={item} active={active} drawer={drawer} openFiliere={openFiliere} onNavigate={onClose} />
                   ) : (
                     <NavRow item={item} href={href} active={active} collapsed={collapsed} drawer={drawer} onNavigate={onClose} />
                   )}
@@ -440,11 +463,12 @@ const QuizNouveau: React.FC<{ place: 'dot' | 'droite' | 'point'; active: boolean
 
 /** « Nouveau » du Bac national (bacNouveau.ts) : mot sur fond jaune à droite du libellé (« Bac national » est court,
  *  il tient dans 240 px), point jaune sur l'icône quand la barre est repliée. Même jaune en mode sombre. */
-const BacNouveau: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
+const BacNouveau: React.FC<{ collapsed: boolean; serre?: boolean }> = ({ collapsed, serre }) => {
   if (!useBacNouveau()) return null;
   if (collapsed) return <span className="absolute end-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-[#f2c94c] ring-2 ring-white" aria-label={t('nouveau')} />;
   return (
-    <span className="ms-auto me-1 shrink-0 rounded-md bg-[#f2c94c] px-1.5 py-0.5 text-[11.5px] font-semibold text-[#3b2f0b]">
+    <span className={cx('ms-auto shrink-0 rounded-md bg-[#f2c94c] py-0.5 font-semibold text-[#3b2f0b]',
+      serre ? 'px-1 text-[10.5px]' : 'me-1 px-1.5 text-[11.5px]')}>
       {t('Nouveau')}
     </span>
   );
@@ -524,6 +548,8 @@ const NavRow: React.FC<{
         >
           <NavIcon icon={Icon} active={active} />
           <span className="truncate">{t(item.label)}</span>
+          {/* À côté du chevron, le mot tient serré dans 240 px ; page ouverte : plus besoin. */}
+          {item.nouveau === 'bac' && !active && <BacNouveau collapsed={false} serre={!drawer} />}
         </Link>
         {toggle}
       </div>
@@ -557,6 +583,56 @@ const NavRow: React.FC<{
   );
 };
 
+/** Chevron qui plie ou déplie une rubrique du menu sans changer de page. */
+const Chevron: React.FC<{
+  label: string; open: boolean; onToggle: () => void; active: boolean; drawer?: boolean; serre?: boolean;
+}> = ({ label, open, onToggle, active, drawer, serre }) => (
+  <button
+    type="button"
+    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
+    aria-expanded={open}
+    aria-label={open ? t('Réduire {label}', { label }) : t('Déployer {label}', { label })}
+    className={cx('inline-flex flex-shrink-0 items-center justify-center rounded-xl transition-colors',
+      drawer ? 'h-11 w-11' : serre ? 'h-10 w-8' : 'h-10 w-10', active ? 'text-white/70 hover:text-white' : 'text-ink-faint hover:text-ink')}
+  >
+    <ChevronDown className="h-4 w-4 transition-transform duration-200" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
+  </button>
+);
+
+/** Bac national : le lien, et un chevron qui déplie les filières (16/12/2026). Chargées à la première ouverture. */
+const FiliereSection: React.FC<{
+  item: NavItem; active: boolean; drawer?: boolean; openFiliere: string | null; onNavigate?: () => void;
+}> = ({ item, active, drawer, openFiliere, onNavigate }) => {
+  const location = useLocation();
+  const [open, setOpen] = useState(active);
+  const [filieres, setFilieres] = useState<NationalFiliere[] | null>(() => peekNationalYears()?.filieres ?? null);
+  useEffect(() => { setOpen(active); }, [active]);
+  useEffect(() => {
+    if (!open || filieres) return;
+    let cancelled = false;
+    getNationalYearsCached()
+      .then((d) => { if (!cancelled) setFilieres(d.filieres ?? []); })
+      .catch((e) => console.error('Sidebar: filières indisponibles', e));
+    return () => { cancelled = true; };
+  }, [open, filieres]);
+  const onHome = location.pathname === item.to;
+  return (
+    <>
+      <NavRow item={item} href={item.to} active={active} collapsed={false} drawer={drawer} onNavigate={onNavigate}
+        toggle={<Chevron label={t(item.label)} open={open} onToggle={() => setOpen((o) => !o)} active={active} drawer={drawer} serre />} />
+      {open && !!filieres?.length && (
+        <ul className="mb-2 ms-[21px] mt-1 flex flex-col gap-0.5 border-s border-line ps-2.5" aria-label={t('Filières')}>
+          {filieres.map((f) => (
+            <SubLink key={f.id} to={filierePath(f.slug)} label={f.name} onClick={onNavigate} drawer={drawer}
+              active={openFiliere === f.slug} current={location.pathname === filierePath(f.slug)} />
+          ))}
+          <SubLink to={item.to} label={t('Toutes les filières')} onClick={onNavigate} drawer={drawer} muted active={onHome} current={onHome} />
+        </ul>
+      )}
+    </>
+  );
+};
+
 /**
  * Rubrique à niveaux (Leçons, Exercices, Devoirs) : le lien, et à droite un chevron qui déplie la liste des
  * niveaux. Ouverte d'office quand la rubrique est active ; le chevron plie ou déplie sans changer de page.
@@ -566,20 +642,10 @@ const LevelSection: React.FC<{
   levels: Level[] | null; openLevel: string | null; onNavigate?: () => void;
 }> = ({ item, base, href, active, drawer, levels, openLevel, onNavigate }) => {
   const [open, setOpen] = useState(active);
-  // Arrivée dans la rubrique (lien, retour…) : elle se déplie.
-  useEffect(() => { if (active) setOpen(true); }, [active]);
-  const toggle = (
-    <button
-      type="button"
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((o) => !o); }}
-      aria-expanded={open}
-      aria-label={open ? t('Réduire {label}', { label: t(item.label) }) : t('Déployer {label}', { label: t(item.label) })}
-      className={cx('inline-flex flex-shrink-0 items-center justify-center rounded-xl transition-colors',
-        drawer ? 'h-11 w-11' : 'h-10 w-10', active ? 'text-white/70 hover:text-white' : 'text-ink-faint hover:text-ink')}
-    >
-      <ChevronDown className="h-4 w-4 transition-transform duration-200" style={{ transform: open ? 'rotate(180deg)' : 'none' }} />
-    </button>
-  );
+  // Elle se déplie quand on y arrive et se replie quand on en sort (un sujet du Bac, /exams/123, ouvrait « Devoirs »
+  // le temps de se charger).
+  useEffect(() => { setOpen(active); }, [active]);
+  const toggle = <Chevron label={t(item.label)} open={open} onToggle={() => setOpen((o) => !o)} active={active} drawer={drawer} />;
   return (
     <>
       <NavRow item={item} href={href} active={active} collapsed={false} drawer={drawer} onNavigate={onNavigate} toggle={toggle} />

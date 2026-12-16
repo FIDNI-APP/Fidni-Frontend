@@ -30,8 +30,10 @@ export function useVueSujet(): [VueSujet, (v: VueSujet) => void] {
 }
 
 /** Choix de la vue + bouton « Plein écran », au-dessus de la feuille. */
-export const BarreFeuille: React.FC<{ vue: VueSujet; onVue: (v: VueSujet) => void; onPleinEcran: () => void; children?: React.ReactNode }> = ({
-  vue, onVue, onPleinEcran, children,
+export const BarreFeuille: React.FC<{ vue: VueSujet; onVue: (v: VueSujet) => void; onPleinEcran: () => void; children?: React.ReactNode;
+  /** Après « Plein écran » (Bac national : le corrigé, lancer l'épreuve). */
+  fin?: React.ReactNode }> = ({
+  vue, onVue, onPleinEcran, children, fin,
 }) => (
   <div className="mb-3 flex flex-wrap items-center gap-2" data-tour="vue-sujet">
     <div role="radiogroup" aria-label={t('Affichage du sujet')} className="inline-flex rounded-full bg-[#f2f1ee] p-0.5">
@@ -48,6 +50,7 @@ export const BarreFeuille: React.FC<{ vue: VueSujet; onVue: (v: VueSujet) => voi
       className="ms-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[13px] font-medium text-ink-soft transition-colors hover:border-[#cfc9bf] hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
       <Maximize2 className="h-3.5 w-3.5" aria-hidden /> {t('Plein écran')}
     </button>
+    {fin}
   </div>
 );
 

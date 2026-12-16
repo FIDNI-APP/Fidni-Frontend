@@ -1,9 +1,9 @@
 // « Nouveau » en jaune à côté de « Bac national » dans le menu (15/12/2026, Natsu : les premiers sujets du Bac
 // national arrivent, il faut que les élèves le voient). Visible par tous, visiteurs compris, seulement quand au moins
-// un sujet est en ligne ; disparaît dès que la page du Bac national a été ouverte (ContentFolders, YearsView) et au
+// un sujet est en ligne ; disparaît dès que la page du Bac national a été ouverte (ContentFolders, ou la page d'une filière) et au
 // plus tard le 28/02/2027.
 import { useEffect, useState } from 'react';
-import { getNationalYears } from '@/lib/api/hubApi';
+import { getNationalYearsCached } from '@/lib/api/hubApi';
 
 const DECOUVERT = 'fidni:bac-national-decouvert';
 const FIN = new Date(2027, 1, 28).getTime();
@@ -36,7 +36,7 @@ export function useBacNouveau() {
   useEffect(() => {
     if (!actif) return;
     let vivant = true;
-    enLigne ??= getNationalYears()
+    enLigne ??= getNationalYearsCached()
       .then((d) => d.years.some((y) => y.count > 0))
       .catch(() => { enLigne = null; return false; });
     enLigne.then((oui) => { if (vivant) setSujets(oui); });

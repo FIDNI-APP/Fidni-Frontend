@@ -2,19 +2,22 @@
 //  - /exercises (/lessons, /exams)        → dossiers de niveaux (ContentFolders « levels ») ;
 //  - /exercises/niveau/:level             → dossiers de chapitres du niveau (« chapters ») ;
 //  - /exercises/niveau/:level/:chapter    → le dossier ouvert : les cartes habituelles (ContentList) ;
-//  - /exams/nationaux                     → dossiers par année ; /exams/nationaux/:annee → les sujets de l'année.
+//  - /exams/nationaux                     → choix de la filière (15/12/2026) ;
+//  - /exams/nationaux/:filiere            → les sujets de la filière, frise des années (« 2eme-bac-sm ») ;
+//  - /exams/nationaux/:annee              → les sujets d'une année, toutes filières (anciennes adresses, sitemap).
 // Une adresse avec des paramètres de liste (anciens liens, « S'entraîner », recherche) garde la liste filtrée.
 // Titres et textes des pages de niveau et de chapitre : backend (apps/caracteristics/hubs.py), identiques à la
 // page pré-remplie que lisent les moteurs de recherche (config/seo.py).
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ContentList } from './ContentList';
-import { ContentFolders } from './ContentFolders';
+import { ContentFolders, ErrorBox } from './ContentFolders';
 import { NotFound } from '@/pages/NotFound';
 import { Page, CardsSkeleton } from '@/components/space/Page';
 import { FolderSkeleton } from '@/components/content/folders/FolderGrid';
 import { useAuth } from '@/contexts/AuthContext';
-import { getHub, type HubInfo } from '@/lib/api/hubApi';
+import { bacNationalDecouvert } from '@/components/layout/bacNouveau';
+import { getHub, getNationalYearsCached, peekNationalYears, type HubInfo, type YearFolders } from '@/lib/api/hubApi';
 import { SECTION_OF, hasListParams, type ContentKind } from './sections';
 import { t } from '@/i18n';
 
@@ -94,16 +97,40 @@ export const ContentSection: React.FC<{ contentType: ContentKind }> = ({ content
   return <ContentFolders key={contentType} view="levels" contentType={contentType} />;
 };
 
-/** /exams/nationaux : les dossiers par année (la liste filtrée si l'adresse a des filtres). */
+/** /exams/nationaux : le choix de la filière (la liste filtrée si l'adresse a des filtres). */
 export const NationalSection: React.FC = () => {
   const location = useLocation();
   if (hasListParams(location.search)) return <ContentList key="nationaux" contentType="exam" national />;
   return <ContentFolders view="years" />;
 };
 
-/** /exams/nationaux/:annee : les sujets d'une année (« aucune » : sujets sans année). */
+/** /exams/nationaux/:filiere : les sujets d'une filière (niveau imposé), avec la frise de ses années. */
+const NationalFilierePage: React.FC<{ slug: string }> = ({ slug }) => {
+  const [data, setData] = useState<YearFolders | null>(peekNationalYears);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // Filière ouverte depuis le menu : plus de « Nouveau » à côté de « Bac national ».
+  useEffect(() => { bacNationalDecouvert(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    setFailed(false);
+    getNationalYearsCached()
+      .then((d) => { if (!cancelled) setData(d); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [attempt]);
+  // Réseau coupé ou serveur qui redémarre : réessayer, pas « page introuvable ».
+  if (failed && !data) return <Page width="wide"><ErrorBox onRetry={() => setAttempt((n) => n + 1)} /></Page>;
+  if (!data) return <Loading folders={false} />;
+  const filiere = data.filieres?.find((f) => f.slug === slug);
+  if (!filiere) return <NotFound />;
+  return <ContentList key={`nationaux-${slug}`} contentType="exam" national nationalFiliere={filiere} filieres={data.filieres} />;
+};
+
+/** /exams/nationaux/:annee : les sujets d'une année (« aucune » : sujets sans année) ; un nom de filière : sa page. */
 export const NationalYear: React.FC = () => {
   const { annee = '' } = useParams<{ annee: string }>();
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(annee) && !/^(\d{4}|aucune)$/.test(annee)) return <NationalFilierePage slug={annee} />;
   if (!/^(\d{4}|aucune)$/.test(annee)) return <NotFound />;
   return <ContentList key={`nationaux-${annee}`} contentType="exam" national nationalYear={annee} />;
 };

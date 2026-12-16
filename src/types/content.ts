@@ -272,6 +272,8 @@ export interface ExamListItem extends ListExtras {
   is_national_exam?: boolean;
   national_year?: number | null;
   duration_minutes?: number | null;
+  /** Sujet du Bac national : ses exercices, parties regroupées (backend structure_utils.exam_exercises). */
+  exercices?: { nom: string; domaine: string | null; points: number }[];
   /** Nombre de parties (blocs « section ») : en mode Cartes, la structure n'en garde que le début. */
   section_count?: number;
 }

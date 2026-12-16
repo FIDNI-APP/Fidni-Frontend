@@ -51,8 +51,10 @@ interface HorizontalFilterBarProps {
   /** Section « Examens nationaux » : filtre par année du Bac. */
   nationalSection?: boolean;
   /** Liste ouverte depuis un dossier (10/10/2026) : « chapter » = le dossier fixe niveau et chapitre (lignes
-   *  Niveau, Matière, Chapitre masquées) ; « year » = une année du Bac (ligne « Année du Bac » masquée). */
-  inFolder?: 'chapter' | 'year' | 'devoir';
+   *  Niveau, Matière, Chapitre masquées) ; « year » = une année du Bac (ligne « Année du Bac » masquée) ;
+   *  « filiere » = une filière du Bac national : lignes Niveau et Chapitre masquées (un sujet couvre presque tout le
+   *  programme mais n'est rangé que dans le dernier chapitre) ; à la place, tous les théorèmes de ses sujets, par chapitre. */
+  inFolder?: 'chapter' | 'year' | 'devoir' | 'filiere';
   /** Dossier d'une année du Bac : compteurs de difficulté de cette année. */
   nationalYear?: string;
   /** Dossier « Devoir surveillé n° 2 du semestre 1 » (inFolder « devoir », 16/11/2026) : compteurs de ce dossier ;
@@ -177,7 +179,7 @@ export const HorizontalFilterBar: React.FC<HorizontalFilterBarProps> = ({
     }
     let cancelled = false;
     // Chapitres du niveau directement (le serveur n'exige ni matière ni sous-domaine).
-    getChapters(filters.subjects[0] ?? '', filters.classLevels, filters.subfields, contentType)
+    getChapters(filters.subjects[0] ?? '', filters.classLevels, filters.subfields, contentType, nationalSection)
       .then((d) => {
         if (cancelled) return;
         setChapters(d as Option[]);
@@ -186,17 +188,17 @@ export const HorizontalFilterBar: React.FC<HorizontalFilterBarProps> = ({
       .catch((e) => console.error('Chapitres', e));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [levelsKey, subfieldsKey, contentType, inFolder, chapterChoices]);
+  }, [levelsKey, subfieldsKey, contentType, inFolder, chapterChoices, nationalSection]);
 
   useEffect(() => {
-    if (!filters.chapters.length || !filters.classLevels.length || !subjectId) { setTheorems([]); return; }
+    if ((!filters.chapters.length && inFolder !== 'filiere') || !filters.classLevels.length || !subjectId) { setTheorems([]); return; }
     let cancelled = false;
-    getTheorems(subjectId, filters.classLevels, filters.subfields, filters.chapters, contentType)
+    getTheorems(subjectId, filters.classLevels, filters.subfields, filters.chapters, contentType, nationalSection)
       .then((d) => { if (!cancelled) setTheorems(d as Option[]); })
       .catch((e) => console.error('Théorèmes', e));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chaptersKey, levelsKey, subfieldsKey, subjectId, contentType]);
+  }, [chaptersKey, levelsKey, subfieldsKey, subjectId, contentType, nationalSection, inFolder]);
 
   // Compteurs par difficulté : mêmes filtres que la liste, examens nationaux ou devoirs compris.
   useEffect(() => {
@@ -361,11 +363,23 @@ export const HorizontalFilterBar: React.FC<HorizontalFilterBarProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapters, chaptersKey]);
 
+  // Théorèmes d'une filière du Bac national, par chapitre (le premier du programme où le théorème est vu).
+  const theoremGroups = useMemo(() => {
+    if (inFolder !== 'filiere') return [];
+    const groups = new Map<string, Option[]>(chapters.map((c) => [c.name, []]));
+    for (const th of visible(theorems, filters.theorems)) {
+      const ids = new Set(((th as Option & { chapters?: { id: number }[] }).chapters ?? []).map((c) => String(c.id)));
+      const name = chapters.find((c) => ids.has(String(c.id)))?.name ?? '';
+      groups.set(name, [...(groups.get(name) ?? []), th]);
+    }
+    return [...groups.entries()].filter(([, options]) => options.length > 0);
+  }, [theorems, chapters, filters.theorems, inFolder]);
+
   const rows = (
     // La dernière ligne n'a pas de trait sous elle.
     <div className="[&>*:last-child]:mb-0 [&>*:last-child]:border-b-0 [&>*:last-child]:pb-1">
       {/* Dans le dossier d'un chapitre, niveau et chapitre sont ceux du dossier : pas de ligne pour les changer. */}
-      {inFolder !== 'chapter' && inFolder !== 'devoir' && (
+      {inFolder !== 'chapter' && inFolder !== 'devoir' && inFolder !== 'filiere' && (
         <FilterRow title={t('Niveau')}>
           {visible(classLevels, filters.classLevels).map((o) => (
             <OptionButton key={o.id} option={o} selected={filters.classLevels.includes(String(o.id))} className={pill(filters.classLevels.includes(String(o.id)))}
@@ -375,7 +389,7 @@ export const HorizontalFilterBar: React.FC<HorizontalFilterBarProps> = ({
       )}
 
       {/* Chapitres juste après le niveau, par sous-domaine. */}
-      {inFolder !== 'chapter' && filters.classLevels.length > 0 && chapterGroups.length > 0 && (
+      {inFolder !== 'chapter' && inFolder !== 'filiere' && filters.classLevels.length > 0 && chapterGroups.length > 0 && (
         <FilterRow title={t('Chapitre')}>
           <div className="flex flex-col gap-2.5 w-full">
             {chapterGroups.map(([group, options]) => (
@@ -395,7 +409,26 @@ export const HorizontalFilterBar: React.FC<HorizontalFilterBarProps> = ({
         </FilterRow>
       )}
 
-      {filters.chapters.length > 0 && visible(theorems, filters.theorems).length > 0 && (
+      {/* Filière du Bac national : les théorèmes de ses sujets, rangés par chapitre du programme. */}
+      {inFolder === 'filiere' && theoremGroups.length > 0 && (
+        <FilterRow title={t('Théorème')}>
+          <div className="flex w-full flex-col gap-2.5 sm:max-h-[340px] sm:overflow-y-auto">
+            {theoremGroups.map(([group, options]) => (
+              <div key={group || '-'}>
+                {group && <p className="mb-1.5 text-[12.5px] font-medium text-ink-faint">{group}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {options.map((o) => (
+                    <OptionButton key={o.id} option={o} selected={filters.theorems.includes(String(o.id))} className={pill(filters.theorems.includes(String(o.id)))}
+                      onClick={() => toggle('theorems', String(o.id))} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </FilterRow>
+      )}
+
+      {inFolder !== 'filiere' && filters.chapters.length > 0 && visible(theorems, filters.theorems).length > 0 && (
         <FilterRow title={t('Théorème')}>
           {visible(theorems, filters.theorems).map((o) => (
             <OptionButton key={o.id} option={o} selected={filters.theorems.includes(String(o.id))} className={pill(filters.theorems.includes(String(o.id)))}

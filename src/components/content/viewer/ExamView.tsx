@@ -26,6 +26,8 @@ import { trackAction } from '@/lib/usage';
 import { questionNumbering } from '@/lib/reportTargets';
 import { QuestionChart } from './QuestionChart';
 import { BarreFeuille, PleinEcran, useVueSujet } from './SheetMode';
+import { NationalCartouche } from '@/components/content/national/NationalCartouche';
+import { composantes, lireParties, sessionDuTitre, texteDuTitre, type PartieNationale } from '@/components/content/national/sujetNational';
 import { t } from '@/i18n';
 
 /** L'examen propose « En partie » (la moitié des points) ; l'exercice garde Réussi / À revoir. */
@@ -277,6 +279,14 @@ export const ExamView: React.FC<Props> = ({
     return { id: p.id, max: max || p.declared, questionMax: max, got, corrected, assessed, count: p.questions.length };
   }), [parts, progress]);
   const total = scores.reduce((s, x) => s + x.max, 0);
+  // Sujet du Bac national (15/12/2026) : parties regroupées par exercice, comme le vrai sujet ; null = titres
+  // d'une autre forme (affichage habituel).
+  const national = !!content.is_national_exam;
+  const partiesNat = useMemo(() => {
+    if (!national || (parts.length === 1 && parts[0].id === 'sujet')) return null;
+    return lireParties(parts.map((p) => texteDuTitre(p.titleHtml)),
+      parts.map((p) => p.questions.reduce((n, q) => n + q.points, 0) || p.declared));
+  }, [national, parts]);
   const got = scores.reduce((s, x) => s + x.got, 0);
   const corrected = scores.reduce((s, x) => s + x.corrected, 0);
   const questionCount = scores.reduce((s, x) => s + x.count, 0);
@@ -349,11 +359,12 @@ export const ExamView: React.FC<Props> = ({
     </div>
   );
 
+  const basculerCorrige = () => {
+    if (!showAll) { trackAction('toutes-solutions'); onSolutionOpen?.('*'); }
+    setShowAll((v) => !v);
+  };
   const toggleAll = solutionCount > 0 && !locked ? (
-    <button type="button" onClick={() => {
-      if (!showAll) { trackAction('toutes-solutions'); onSolutionOpen?.('*'); }
-      setShowAll((v) => !v);
-    }} data-tour="detail-solutions" aria-pressed={showAll}
+    <button type="button" onClick={basculerCorrige} data-tour="detail-solutions" aria-pressed={showAll}
       className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-[13.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
         showAll ? 'bg-brand-soft text-brand-hover' : 'border border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
       {showAll ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
@@ -363,7 +374,7 @@ export const ExamView: React.FC<Props> = ({
 
   // Fiche, partie « épreuve » : une seule action principale à chaque moment.
   // Deux façons de travailler un sujet : en conditions (l'action principale) ou en lisant le corrigé.
-  const epreuveBlock = epreuve.status === 'idle' ? (
+  const epreuveBlock = epreuve.status === 'idle' ? (national ? null :
     <div className="mt-5 border-t border-line pt-5" data-tour="examen-epreuve">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={epreuve.start} className="fd-btn-primary min-h-11 justify-center px-5 text-[14px]">
@@ -404,6 +415,35 @@ export const ExamView: React.FC<Props> = ({
       </div>
     </div>
   );
+
+  // Bac national (16/12/2026, Natsu) : la feuille s'enchaîne de l'en-tête aux exercices, comme le vrai sujet ; lancer
+  // l'épreuve et ouvrir le corrigé sont dans la barre au-dessus, l'état de l'épreuve entre la barre et la feuille.
+  const dureeEpreuve = durationMin ? ` · ${durationLabel(durationMin)}` : '';
+  const actionsNational = national && epreuve.status === 'idle' ? (
+    <div className="order-last flex w-full flex-wrap items-center gap-2 sm:w-auto" data-tour="examen-epreuve">
+      {solutionCount > 0 && (
+        <button type="button" onClick={basculerCorrige} data-tour="detail-solutions" aria-pressed={showAll}
+          className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 sm:h-8 ${
+            showAll ? 'border-brand-line bg-brand-soft text-brand-hover' : 'border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
+          {showAll ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}
+          {showAll ? t('Masquer le corrigé') : t('Tout le corrigé')}
+        </button>
+      )}
+      <button type="button" onClick={epreuve.start} title={t('Les solutions restent cachées jusqu’à la fin.')}
+        className="ms-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 sm:ms-0 sm:h-8">
+        <Play className="h-3.5 w-3.5" aria-hidden /> {t('Lancer l’épreuve')}<span className="fd-nums font-medium opacity-80">{dureeEpreuve}</span>
+      </button>
+    </div>
+  ) : null;
+  const etatNational = national && epreuveBlock ? <div className="mb-3 [&>*]:mt-0">{epreuveBlock}</div> : null;
+  // Synthèse du sujet : un clic mène à l'exercice (ou à sa partie).
+  const allerA = (index: number) => {
+    const el = document.getElementById(`exam-part-${parts[index]?.id}`);
+    if (!el) return;
+    trackAction('bac-synthese');
+    el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+  };
 
   // Parties de l'histogramme (titres de questionNumbering) dans l'ordre des exercices : leur note à côté du titre.
   const chartParts = useMemo(() => [...new Set(questionNumbering(structure).map((r) => r.part).filter(Boolean))] as string[], [structure]);
@@ -480,13 +520,34 @@ export const ExamView: React.FC<Props> = ({
     content.is_national_exam && { label: t('Session'), value: content.national_year ? t('Bac {annee}', { annee: content.national_year }) : t('Bac national') },
     felt && feltLabel && { label: t('Ressenti des élèves'), value: feltLabel, title: feltTooltip(felt) },
   ].filter(Boolean) as { label: string; value: string; title?: string }[];
+  // Bac national : durée, filière, session et barème sont dans l'en-tête du sujet (NationalCartouche).
+  const faitsNational = faits.filter((f) => f.label === t('Ressenti des élèves')
+    || (f.label === t('Barème') && !(partiesNat && partiesNat.length > 1)));
 
   // Le sujet : une seule feuille, la fiche en tête (comme la copie distribuée en classe), puis les exercices.
   const sujet = (
     <RenvoisContext.Provider value={renvoisDevoir}>
     <section className="overflow-hidden rounded-2xl border border-line bg-white sm:rounded-3xl">
-      <div className={`border-b border-line bg-[#fcfbf9] px-4 sm:px-8 ${feuille ? 'py-4' : 'py-5 sm:py-6'}`} data-tour="examen-fiche">
-        {feuille ? (
+      <div className={`px-4 sm:px-8 ${national ? 'pb-2 pt-4 sm:pt-8' : `border-b border-line bg-[#fcfbf9] ${feuille ? 'py-4' : 'py-5 sm:py-6'}`}`} data-tour="examen-fiche">
+        {national ? (
+          <>
+            {/* Bac national : l'en-tête du vrai sujet ; dessous, seulement ce qu'il ne dit pas (ressenti des élèves). */}
+            <NationalCartouche
+              levelNames={(content.class_levels || []).map((l) => l?.name).filter(Boolean) as string[]}
+              year={content.national_year} session={sessionDuTitre(content.title || '')}
+              durationMin={durationMin} composantes={partiesNat ? composantes(partiesNat) : null} total={total} onGo={allerA} />
+            {faitsNational.length > 0 && (
+              <dl className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[13.5px]">
+                {faitsNational.map((f) => (
+                  <div key={f.label} title={f.title} className="flex items-baseline gap-1.5">
+                    <dt className="text-ink-faint">{f.label}</dt>
+                    <dd className="font-semibold text-ink fd-nums">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        ) : feuille ? (
           <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[13.5px]">
             {faits.map((f) => (
               <div key={f.label} title={f.title} className="flex items-baseline gap-1.5">
@@ -500,10 +561,10 @@ export const ExamView: React.FC<Props> = ({
             {faits.map((f) => <Fact key={f.label} label={f.label} value={f.value} title={f.title} />)}
           </dl>
         )}
-        <div className={feuille ? '[&>*:first-child]:mt-3.5 [&>*:first-child]:pt-3.5' : ''}>{epreuveBlock}</div>
+        {!national && <div className={feuille ? '[&>*:first-child]:mt-3.5 [&>*:first-child]:pt-3.5' : ''}>{epreuveBlock}</div>}
       </div>
       {intro.length > 0 && (
-        <div className="border-b border-line px-4 py-5 text-[14.5px] sm:px-8">
+        <div className={`px-4 text-[14.5px] sm:px-8 ${national ? 'pb-1 pt-3' : 'border-b border-line py-5'}`}>
           <p className="mb-1.5 text-[12.5px] font-medium text-ink-faint">{t('Consignes')}</p>
           <ExerciseRenderer structure={{ version: structure?.version || '2.1', blocks: intro }} compact={false} locked={locked} variant={feuille ? 'sheet' : 'reading'} />
         </div>
@@ -515,10 +576,12 @@ export const ExamView: React.FC<Props> = ({
           const sc = scores[i];
           const heading = !(noParts && !sc.max);
           return (
-            <div key={p.id} id={`exam-part-${p.id}`} className={`scroll-mt-24 ${feuille
+            <div key={p.id} id={`exam-part-${p.id}`} tabIndex={-1} className={`scroll-mt-24 outline-none ${feuille
               ? (i > 0 ? 'mt-6' : '')
               : `px-4 pb-9 sm:px-8 sm:pb-10 ${heading ? 'pt-7 sm:pt-8' : 'pt-6 sm:pt-8'} ${i > 0 ? 'border-t border-line' : ''}`}`}>
-              {heading && (
+              {heading && partiesNat?.[i] ? (
+                <PartHeadingNational p={partiesNat[i]} feuille={feuille} max={sc.max} got={sc.got} corrected={sc.corrected} locked={locked} />
+              ) : heading && (
                 <div className={`flex items-baseline justify-between gap-3 ${feuille ? 'mb-2' : 'mb-5'}`}>
                   <h2 className={`fd-paper min-w-0 leading-snug text-ink [&_p]:m-0 ${feuille ? 'text-[16.5px] font-bold' : 'text-[20px] font-semibold'}`}
                     dangerouslySetInnerHTML={{ __html: renderContentHtml(p.titleHtml) }} />
@@ -587,7 +650,8 @@ export const ExamView: React.FC<Props> = ({
             </div>
           )}
 
-          <BarreFeuille vue={vue} onVue={setVue} onPleinEcran={() => setPleinEcran(true)} />
+          <BarreFeuille vue={vue} onVue={setVue} onPleinEcran={() => setPleinEcran(true)} fin={actionsNational} />
+          {!pleinEcran && etatNational}
           {pleinEcran ? (
             <div className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-[13.5px] text-ink-faint">
               {t('Le sujet est ouvert en plein écran.')}{' '}
@@ -600,14 +664,15 @@ export const ExamView: React.FC<Props> = ({
                 <span role="timer" className={`fd-nums text-[15px] font-semibold ${epreuve.status === 'paused' ? 'text-ink-faint' : 'text-ink'}`}>{clockLabel}</span>
                 <button type="button" onClick={confirmFinish} className="h-9 rounded-full bg-brand px-3 text-[13px] font-semibold text-white hover:bg-brand-hover">{t('Terminer')}</button>
               </span>
-            ) : solutionCount > 0 ? (
-              <button type="button" onClick={() => { if (!showAll) { trackAction('toutes-solutions'); onSolutionOpen?.('*'); } setShowAll((v) => !v); }}
+            ) : national && epreuve.status === 'idle' ? actionsNational : solutionCount > 0 ? (
+              <button type="button" onClick={basculerCorrige}
                 aria-pressed={showAll}
                 className={`hidden h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold sm:inline-flex ${showAll ? 'bg-brand-soft text-brand-hover' : 'text-ink-soft hover:bg-white'}`}>
                 {showAll ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
                 {showAll ? t('Masquer le corrigé') : t('Tout le corrigé')}
               </button>
             ) : null}>
+            {etatNational}
             {sujet}
           </PleinEcran>
         </div>
@@ -626,6 +691,52 @@ export const ExamView: React.FC<Props> = ({
     </div>
   );
 };
+
+/** Intitulé d'une partie d'un sujet national, comme sur le vrai sujet : « Exercice 1 : (10 points) » en tête de
+ *  l'exercice, puis « Partie I » avec ses points ; un exercice d'un seul tenant : « Exercice 2 : Nombres complexes ». */
+function PartHeadingNational({ p, feuille, max, got, corrected, locked }: {
+  p: PartieNationale;
+  feuille: boolean; max: number; got: number; corrected: number; locked: boolean;
+}) {
+  const pts = (n: number) => (n > 1 ? t('{n} points', { n: fmtPts(n) }) : t('{n} point', { n: fmtPts(n) }));
+  const score = corrected > 0 && !locked ? (
+    <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12.5px] font-semibold text-brand-hover fd-nums" title={t('Tes points (auto-évaluation)')}>
+      {fmtPts(got)} / {fmtPts(max)}
+    </span>
+  ) : null;
+  const exoCls = `fd-paper min-w-0 leading-snug text-ink ${feuille ? 'text-[16.5px]' : 'text-[20px]'} font-bold`;
+  if (p.seule) {
+    return (
+      <div className={`flex items-baseline justify-between gap-3 ${feuille ? 'mb-2' : 'mb-5'}`}>
+        <h2 className={exoCls}>
+          <span className="underline decoration-1 underline-offset-4">{p.exo}</span>
+          {p.sous ? <> : {p.sous}</> : null}
+          {p.pointsExo > 0 && <span className="fd-nums ms-2 font-semibold text-ink-soft">({pts(p.pointsExo)})</span>}
+        </h2>
+        {score}
+      </div>
+    );
+  }
+  return (
+    <>
+      {p.debut && (
+        <h2 className={`${exoCls} ${feuille ? 'mb-2' : 'mb-4'}`}>
+          <span className="underline decoration-1 underline-offset-4">{p.exo}</span>
+          {p.pointsExo > 0 && <span className="fd-nums ms-2 font-semibold text-ink-soft">({pts(p.pointsExo)})</span>}
+        </h2>
+      )}
+      {p.sous && (
+        <div className={`flex items-baseline justify-between gap-3 ${feuille ? 'mb-1.5' : 'mb-4'}`}>
+          <h3 className={`fd-paper min-w-0 font-bold leading-snug text-ink ${feuille ? 'text-[15px]' : 'text-[17px]'}`}>
+            {p.sous}
+            {max > 0 && <span className="fd-nums ms-2 text-[13px] font-semibold text-ink-faint">({pts(max)})</span>}
+          </h3>
+          {score}
+        </div>
+      )}
+    </>
+  );
+}
 
 function Fact({ label, value, title }: { label: string; value: string; title?: string }) {
   return (

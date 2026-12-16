@@ -61,7 +61,8 @@ import { trackAction } from '@/lib/usage';
 import { recordHelp } from '@/lib/helpTracking';
 import { SimilarContents } from '@/components/content/viewer/SimilarContents';
 import { contentHub, DETAIL_MAX_WIDTH, levelFromState } from '@/components/content/viewer/pageHelpers';
-import { hubPath } from '@/lib/api/hubApi';
+import { filierePath, hubPath, slugify } from '@/lib/api/hubApi';
+import { filiereBac } from '@/components/content/national/filieres';
 import { studentLevelSlug } from '@/components/layout/nav';
 import { t } from '@/i18n';
 import toast from 'react-hot-toast';
@@ -629,11 +630,19 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
     };
     const crumbs: { label: string; to?: string }[] = [];
     if (national) {
-      // Bac national en dossiers par année (10/10/2026) : Bac national › Bac 2024.
+      // Bac national par filière (15/12/2026) : Bac national › 2ème Bac SM › 2024 (les sujets de cette année
+      // dans la filière). Sans filière connue : Bac national › Bac 2024, comme avant.
       const year = (content as ContentExam).national_year;
+      const lv = content.class_levels?.find((l) => filiereBac(l.name));
       crumbs.push({ label: t('Bac national'), to: '/exams/nationaux' });
-      crumbs.push(year ? { label: t('Bac {year}', { year }), to: `/exams/nationaux/${year}` }
-        : { label: t('Année non précisée'), to: '/exams/nationaux/aucune' });
+      if (lv) {
+        const path = filierePath(slugify(lv.name));
+        crumbs.push({ label: lv.name, to: path });
+        if (year) crumbs.push({ label: String(year), to: `${path}?dateStart=${year}&dateEnd=${year}` });
+      } else {
+        crumbs.push(year ? { label: t('Bac {year}', { year }), to: `/exams/nationaux/${year}` }
+          : { label: t('Année non précisée'), to: '/exams/nationaux/aucune' });
+      }
     } else {
       const sectionLabel = contentType === 'exercise' ? t('Exercices') : contentType === 'exam' ? t('Devoirs (DS)') : t('Leçons');
       // Élève qui a indiqué sa classe : la rubrique le renverrait dans le dossier de son niveau (élément suivant du

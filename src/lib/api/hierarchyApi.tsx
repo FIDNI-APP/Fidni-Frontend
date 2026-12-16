@@ -40,7 +40,8 @@ export const getSubfields = async (subjectId: string, classLevelIds: string[], c
   return response.data.results || [];
 };
 
-export const getChapters = async (subjectId: string, classLevelIds: string[], subfieldIds: string[], contentType?: string): Promise<ChapterModel[]> => {
+/** `national` (examens) : compteurs du Bac national seul (true) ou des devoirs seuls (false). */
+export const getChapters = async (subjectId: string, classLevelIds: string[], subfieldIds: string[], contentType?: string, national?: boolean): Promise<ChapterModel[]> => {
   const params: Record<string, string | string[]> = {};
 
   // Ensure proper format for parameters
@@ -57,6 +58,7 @@ export const getChapters = async (subjectId: string, classLevelIds: string[], su
   }
 
   if (contentType) params.content_type = contentType;
+  if (contentType === 'exam' && national !== undefined) params.national = national ? '1' : '0';
 
   const response = await api.get('/chapters/', { params });
 
@@ -66,9 +68,10 @@ export const getChapters = async (subjectId: string, classLevelIds: string[], su
   }
   return response.data.results || [];
 };
-export const getTheorems = async (subjectId: string, classLevelIds: string[], subfieldId: string[], chaptersId: string[], contentType?: string): Promise<Theorem[]> => {
+export const getTheorems = async (subjectId: string, classLevelIds: string[], subfieldId: string[], chaptersId: string[], contentType?: string, national?: boolean): Promise<Theorem[]> => {
   const params: Record<string, string | string[]> = classLevelIds ? { class_level: classLevelIds, subject: subjectId, subfields: subfieldId, chapters: chaptersId } : {};
   if (contentType) params.content_type = contentType;
+  if (contentType === 'exam' && national !== undefined) params.national = national ? '1' : '0';
   const response = await api.get('/theorems/', { params });
 
   // Gère les deux formats de réponse
