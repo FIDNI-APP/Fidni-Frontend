@@ -1,8 +1,11 @@
 // Zone d'écriture de l'espace Discussions : l'éditeur du site (formules $…$, gras, listes ; Ctrl/Cmd + Entrée
 // publie), photos jointes. L'éditeur (lourd) n'est chargé qu'au premier toucher : un faux champ à sa place.
-import React, { Suspense, lazy, useState } from 'react';
-import { FileIcon, Image as ImageIcon, Loader2, Paperclip, Send, Sparkles, X } from 'lucide-react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
+import { FileIcon, Image as ImageIcon, Loader2, Paperclip, Send, Sparkles, TextQuote, X } from 'lucide-react';
 import { FileUpload } from '@/components/common/FileUpload';
+import { FloatingPanel } from '@/components/ui/FloatingPanel';
+import { MathText } from '@/components/skilliq/MathText';
+import { citationHtml, type QuestionCitable } from '@/lib/citations';
 import { fileAPI } from '@/lib/api/contentItemApi';
 import type { FileUploadResponse } from '@/types/fileAttachment';
 import { t } from '@/i18n';
@@ -43,12 +46,20 @@ export const MessageComposer: React.FC<{
   /** Bouton « Écrit avec l'IA » (nouveau message seulement) ; `onIaChange` le remonte quand il n'y a pas d'`onSubmit`. */
   iaToggle?: boolean;
   onIaChange?: (ia: boolean) => void;
+  /** Questions du contenu : bouton « Question » pour en citer une en tête du message (20/12/2026). */
+  questions?: QuestionCitable[];
+  /** Question déjà citée (message modifié, ou « Commenter cette question » depuis l'énoncé). */
+  initialCitation?: QuestionCitable | null;
 }> = ({
   placeholder, submitLabel, onSubmit, onChange, onFilesChange, onCancel, initial = '', autoFocus, deferred, attachments = true,
-  minHeight = '72px', disabled = false, iaToggle = false, onIaChange,
+  minHeight = '72px', disabled = false, iaToggle = false, onIaChange, questions, initialCitation = null,
 }) => {
   const [active, setActive] = useState(!deferred);
   const [html, setHtml] = useState(initial);
+  const [citation, setCitation] = useState<QuestionCitable | null>(initialCitation);
+  const [choix, setChoix] = useState(false);
+  const boutonCiter = useRef<HTMLButtonElement>(null);
+  const citable = !!questions?.length;
   const [files, setFiles] = useState<FileUploadResponse[]>([]);
   const [showUpload, setShowUpload] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,8 +76,9 @@ export const MessageComposer: React.FC<{
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(html, files.map((f) => f.id), iaToggle && ia);
+      await onSubmit((citation ? citationHtml(citation) : '') + html, files.map((f) => f.id), iaToggle && ia);
       change('');
+      setCitation(null);
       setFileList([]);
       setShowUpload(false);
       setIa(false);
@@ -89,6 +101,16 @@ export const MessageComposer: React.FC<{
 
   return (
     <div>
+      {citation && (
+        <div className="mb-2 flex items-start gap-2 rounded-xl border-s-[3px] border-brand-line bg-[#f7f6f2] py-2 ps-3 pe-1.5">
+          <div className="min-w-0 flex-1 text-[13px] leading-snug">
+            <p className="font-semibold text-ink-soft">{citation.label}</p>
+            {citation.extrait && <p dir="auto" className="mt-0.5 line-clamp-2 text-ink-faint"><MathText text={citation.extrait} /></p>}
+          </div>
+          <button type="button" onClick={() => setCitation(null)} aria-label={t('Retirer la citation')} title={t('Retirer la citation')}
+            className="shrink-0 rounded-md p-1 text-ink-faint hover:bg-[#ecebe6] hover:text-ink"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
       <Suspense fallback={<FakeField placeholder={placeholder} minHeight={minHeight} />}>
         <CompactTipTapEditor
           variant="comment"
@@ -106,6 +128,14 @@ export const MessageComposer: React.FC<{
                   className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] font-semibold transition-colors ${
                     showUpload ? 'bg-brand-soft text-brand-hover' : 'text-ink-soft hover:bg-[#f2f1ee] hover:text-ink'}`}>
                   <Paperclip className="h-4 w-4" /><span className="hidden sm:inline">{t('Photo')}</span>
+                </button>
+              )}
+              {citable && (
+                <button ref={boutonCiter} type="button" onClick={() => setChoix((v) => !v)} aria-expanded={choix} aria-haspopup="dialog"
+                  title={t('Citer une question')}
+                  className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] font-semibold transition-colors ${
+                    choix || citation ? 'bg-brand-soft text-brand-hover' : 'text-ink-soft hover:bg-[#f2f1ee] hover:text-ink'}`}>
+                  <TextQuote className="h-4 w-4" /><span className="hidden sm:inline">{t('Question')}</span>
                 </button>
               )}
               {iaToggle && (
@@ -153,6 +183,24 @@ export const MessageComposer: React.FC<{
         </div>
       )}
       {error && <p role="alert" className="mt-1.5 text-[12.5px] font-medium text-[#a23b34]">{error}</p>}
+      {citable && (
+        <FloatingPanel anchorRef={boutonCiter} open={choix} onClose={() => setChoix(false)} placement="top-start" role="dialog"
+          className="flex max-h-[min(360px,60vh)] w-[min(400px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-line bg-white shadow-[0_18px_48px_-12px_rgba(20,18,16,.22)]">
+          <p className="shrink-0 border-b border-line px-3.5 py-2.5 text-[13px] font-semibold text-ink">{t('Quelle question ?')}</p>
+          <ul className="min-h-0 overflow-y-auto p-1.5">
+            {questions!.map((q) => (
+              <li key={q.path}>
+                <button type="button" onClick={() => { setCitation(q); setChoix(false); }} aria-pressed={citation?.path === q.path}
+                  className={`flex w-full flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-brand-soft/70 ${
+                    citation?.path === q.path ? 'bg-brand-soft/70' : ''}`}>
+                  <span className="text-[13px] font-semibold text-ink">{q.label}</span>
+                  {q.extrait && <span dir="auto" className="line-clamp-2 text-[12.5px] leading-snug text-ink-faint"><MathText text={q.extrait} /></span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </FloatingPanel>
+      )}
     </div>
   );
 };

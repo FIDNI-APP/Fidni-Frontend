@@ -54,6 +54,7 @@ import { AddToRevisionListModal } from '@/components/revision/AddToRevisionListM
 import { AddToNotebookModal } from '@/components/notebook/AddToNotebookModal';
 import { labelsFromContent } from '@/components/revision/RevisionLabelPicker';
 import { EnvoyerQuestionContext, questionAnchor, type AssessChanges } from '@/components/content/viewer/ExerciseRenderer';
+import { questionsCitables } from '@/lib/citations';
 import { EnvoyerAmi, type AEnvoyer } from '@/components/messages/EnvoyerAmi';
 import type { FlexibleExerciseStructure } from '@/components/content/editor/FlexibleExerciseEditor';
 import { assessablePaths } from '@/lib/utils/contentHelpers';
@@ -475,6 +476,9 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
   const leafPaths = useMemo(
     () => (contentType === 'lesson' ? [] : assessablePaths(content?.structure as unknown as FlexibleExerciseStructure)),
     [content, contentType]);
+  // Questions qu'on peut citer dans un commentaire (numérotation vue à l'écran).
+  const questionsACiter = useMemo(
+    () => (contentType === 'lesson' ? [] : questionsCitables(content?.structure)), [content, contentType]);
   const progressRef = useRef(questionProgress);
   progressRef.current = questionProgress;
   const completionRef = useRef(completionStatus);
@@ -728,6 +732,20 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
   // Envoyer une question précise à un ami (pas pendant une épreuve).
   const envoyerQuestion = AMIS_ACTIF && isAuthenticated && !examRunning
     ? (path: string) => setAEnvoyer({ genre: 'question', id: content.id, ancre: questionAnchor(path) }) : null;
+  // Clic sur une citation dans un commentaire : retour à l'énoncé, la question montrée et mise en valeur.
+  const voirQuestion = (path: string) => {
+    setActiveTab('exercise');
+    let essais = 0;
+    const montrer = () => {
+      const cible = document.getElementById(questionAnchor(path));
+      if (!cible) { if (essais++ < 20) window.setTimeout(montrer, 60); return; }
+      const calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cible.scrollIntoView({ block: 'center', behavior: calme ? 'auto' : 'smooth' });
+      cible.classList.add('fd-cible');
+      window.setTimeout(() => cible.classList.remove('fd-cible'), 2600);
+    };
+    window.setTimeout(montrer, 60);
+  };
   return (
     <EnvoyerQuestionContext.Provider value={envoyerQuestion}>
     <div className="min-h-screen bg-paper pb-24">
@@ -837,7 +855,8 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
 
         {activeTab === 'discussions' && id && (
           <div className="max-w-3xl">
-            <ContentComments contentId={Number(id)} page={comments} onChanged={loadComments} />
+            <ContentComments contentId={Number(id)} page={comments} onChanged={loadComments} questions={questionsACiter}
+              onVoirQuestion={voirQuestion} />
           </div>
         )}
       </div>

@@ -109,6 +109,8 @@ export const FloatingPanel: React.FC<FloatingPanelProps> = ({
     const onDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
       if (ref.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      // Clavier de maths du téléphone (MathLive, posé à la fin de la page) : il sert le champ du panneau.
+      if ((target as Element).closest?.('.ML__keyboard, math-virtual-keyboard')) return;
       onClose();
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
