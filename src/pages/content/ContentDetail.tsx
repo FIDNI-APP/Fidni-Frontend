@@ -53,7 +53,7 @@ import { SignupBanner, SignupCard } from '@/components/auth/SignupPrompt';
 import { AddToRevisionListModal } from '@/components/revision/AddToRevisionListModal';
 import { AddToNotebookModal } from '@/components/notebook/AddToNotebookModal';
 import { labelsFromContent } from '@/components/revision/RevisionLabelPicker';
-import { EnvoyerQuestionContext, questionAnchor, type AssessChanges } from '@/components/content/viewer/ExerciseRenderer';
+import { questionAnchor, type AssessChanges } from '@/components/content/viewer/ExerciseRenderer';
 import { questionsCitables } from '@/lib/citations';
 import { EnvoyerAmi, type AEnvoyer } from '@/components/messages/EnvoyerAmi';
 import type { FlexibleExerciseStructure } from '@/components/content/editor/FlexibleExerciseEditor';
@@ -729,9 +729,6 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
     </>
   );
 
-  // Envoyer une question précise à un ami (pas pendant une épreuve).
-  const envoyerQuestion = AMIS_ACTIF && isAuthenticated && !examRunning
-    ? (path: string) => setAEnvoyer({ genre: 'question', id: content.id, ancre: questionAnchor(path) }) : null;
   // Clic sur une citation dans un commentaire : retour à l'énoncé, la question montrée et mise en valeur.
   const voirQuestion = (path: string) => {
     setActiveTab('exercise');
@@ -747,7 +744,6 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
     window.setTimeout(montrer, 60);
   };
   return (
-    <EnvoyerQuestionContext.Provider value={envoyerQuestion}>
     <div className="min-h-screen bg-paper pb-24">
       {copying && <CopyContentDialog content={content} kind={contentType} onClose={() => setCopying(false)} />}
       {/* Titre de l'onglet (le serveur envoie déjà le même titre aux moteurs de recherche : config/seo.py). */}
@@ -936,7 +932,6 @@ export const ContentDetail: React.FC<ContentDetailProps> = ({
         onDeleteSession={handleDeleteSession}
       />
     </div>
-    </EnvoyerQuestionContext.Provider>
   );
 };
 
