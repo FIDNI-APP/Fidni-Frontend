@@ -1,6 +1,6 @@
 // /discussions/:id (08/11/2026) : une discussion du forum. Le message d'origine (contenus tagués en cartes, photos, « utile »,
-// suivre, partager), les réponses dans l'ordre (« en réponse à @x », « utile », répondre, modifier, supprimer), la zone
-// de réponse en bas. Une notification ouvre « #reponse-<id> » : la réponse est mise en valeur. À droite : contenus
+// suivre, partager), les réponses en arbre (20/12/2026 : on répond à une réponse juste en dessous, 3 retraits au plus, 2 sur
+// téléphone ; « à @x » au-delà), le champ du bas pour répondre au message d'origine. Une notification ouvre « #reponse-<id> » : la réponse est mise en valeur. À droite : contenus
 // tagués, participants, autres discussions sur le même contenu. Un commentaire n'a pas de page : ses anciens liens mènent à
 // l'onglet de son contenu.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,6 +20,7 @@ import {
 } from '@/lib/api/discussionsApi';
 import type { FileAttachment } from '@/types/fileAttachment';
 import { MessageComposer } from '@/components/discussions/MessageComposer';
+import { arbre, useProfondeur } from '@/components/discussions/arbreReponses';
 import {
   AuthorName, Avatar, BadgeIA, ContentTagCard, EnAttente, IaAction, RoleBadge, SalonChip, UtileButton, fullDate, timeAgo,
 } from '@/components/discussions/parts';
@@ -62,7 +63,8 @@ export const DiscussionThread: React.FC = () => {
   const { openModal } = useAuthModal();
   const [d, setD] = useState<DiscussionDetail | null>(null);
   const [error, setError] = useState<'404' | 'erreur' | null>(null);
-  const [replyTo, setReplyTo] = useState<DiscussionReply | null>(null);
+  const [replyingTo, setReplyingTo] = useState<number | null>(null);   // réponse à laquelle on répond, juste en dessous
+  const profondeur = useProfondeur();
   const [composeRequested, setComposeRequested] = useState(false);
   const composer = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -76,7 +78,7 @@ export const DiscussionThread: React.FC = () => {
 
   useEffect(() => {
     setD(null);
-    setReplyTo(null);
+    setReplyingTo(null);
     setEditing(null);
     setComposeRequested(false);
     load();
@@ -108,6 +110,7 @@ export const DiscussionThread: React.FC = () => {
     [d.author, ...d.replies.map((r) => r.author)].forEach((a) => { if (!a.is_deleted && !seen.has(a.id)) seen.set(a.id, a); });
     return [...seen.values()];
   }, [d]);
+  const arbreDesReponses = useMemo(() => arbre(d?.replies ?? []), [d]);
 
   if (error) {
     return (
@@ -146,9 +149,11 @@ export const DiscussionThread: React.FC = () => {
     await deleteDiscussion(d.id).catch(() => {});
     navigate('/discussions');
   };
+  // Répondre au message d'origine : le champ du bas. Répondre à une réponse : un champ juste en dessous d'elle.
   const startReply = (r: DiscussionReply | null) => {
     if (!isAuthenticated) { openModal('discussion'); return; }
-    setReplyTo(r);
+    if (r) { setEditing(null); setReplyingTo(replyingTo === r.id ? null : r.id); return; }
+    setReplyingTo(null);
     setComposeRequested(true);
     composer.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus({ preventScroll: true });
     composer.current?.scrollIntoView({ block: 'center' });
@@ -157,6 +162,95 @@ export const DiscussionThread: React.FC = () => {
     if (!await confirmer(t('Supprimer cette réponse ?'), { action: t('Supprimer'), danger: true })) return;
     await deleteReply(r.id).catch(() => {});
     load();
+  };
+
+  /** Une réponse. `parentVisible` : la réponse juste au-dessus dans l'arbre (« à @x » inutile). */
+  const carte = (r: DiscussionReply, parentVisible: number | null, enRetrait: boolean) => {
+    const mine = !!user && String(user.id) === String(r.author.id);
+    const aQui = r.reply_to && r.reply_to.id !== parentVisible ? r.reply_to : null;
+    return (
+      <div id={`reponse-${r.id}`}
+        className={`scroll-mt-24 border-s-2 py-4 ps-3 pe-1 transition-colors motion-reduce:transition-none sm:ps-4 ${highlight === r.id ? 'border-s-brand bg-brand-soft' : enRetrait ? 'border-s-transparent' : 'border-s-line'}`}>
+        <div className="flex gap-3">
+          <Avatar user={r.author} size={32} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px]">
+              <AuthorName author={r.author} /> <RoleBadge author={r.author} /> <EnAttente show={r.en_attente} /> <BadgeIA ia={r.ia} />
+              {aQui && (
+                <a href={`#reponse-${aQui.id}`} className="inline-flex items-center gap-0.5 text-[12px] text-ink-faint hover:text-ink">
+                  <CornerDownRight className="h-3 w-3" /> {t('à {nom}', { nom: nomAffiche(aQui) })}
+                </a>
+              )}
+              <time dateTime={r.created_at} title={fullDate(r.created_at)} className="text-[12px] text-ink-faint">
+                {timeAgo(r.created_at)}{r.edited_at ? ` · ${t('modifiée')}` : ''}
+              </time>
+            </div>
+            {editing === r.id ? (
+              <div className="mt-2">
+                <MessageComposer initial={asHtml(r.body)} autoFocus attachments={false} placeholder={t('Ta réponse…')} submitLabel={t('Enregistrer')}
+                  onCancel={() => setEditing(null)}
+                  onSubmit={async (html) => { await updateReply(r.id, html); setEditing(null); await load(); }} />
+              </div>
+            ) : (
+              <>
+                <div dir="auto"><TipTapRenderer content={asHtml(r.body)} className="fd-comment-body mt-1.5 max-w-[65ch] break-words text-[15.5px] leading-relaxed text-ink" /></div>
+                <Files files={r.attachments} />
+                <div className="-ms-2 mt-1.5 flex flex-wrap items-center gap-0.5">
+                  <UtileButton kind="reponse" id={r.id} count={r.utile} active={r.user_utile} own={mine} />
+                  <button type="button" onClick={() => startReply(r)} aria-expanded={replyingTo === r.id} className={action}>
+                    <CornerDownRight className="h-3.5 w-3.5" /> {t('Répondre')}
+                  </button>
+                  {r.can_edit && (
+                    <>
+                      {mine && (
+                        <button type="button" onClick={() => { setReplyingTo(null); setEditing(r.id); }} className={action} aria-label={t('Modifier')}>
+                          <Pencil className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Modifier')}</span>
+                        </button>
+                      )}
+                      <IaAction kind="reponse" id={r.id} ia={r.ia} moderator={moderator} className={action} onDone={load} />
+                      <button type="button" onClick={() => removeReply(r)} aria-label={t('Supprimer')}
+                        className={`${action} hover:!bg-[#fbecea] hover:!text-[#a23b34]`}>
+                        <Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Supprimer')}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /** Une réponse, le champ pour lui répondre, puis ses propres réponses en retrait (`profondeur` retraits au plus). */
+  const branche = (r: DiscussionReply, niveau: number, parentVisible: number | null): React.ReactNode => {
+    const enfants = arbreDesReponses.get(r.id) ?? [];
+    const suite = <>
+      {replyingTo === r.id && (
+        <div className="pb-4 ps-3 sm:ps-4">
+          <MessageComposer autoFocus placeholder={t('Ta réponse…')} submitLabel={t('Répondre')}
+            iaToggle onCancel={() => setReplyingTo(null)}
+            onSubmit={async (html, fileIds, ia) => {
+              await replyToDiscussion(d.id, html, r.id, fileIds, ia);
+              setReplyingTo(null);
+              await load();
+            }} />
+        </div>
+      )}
+      {enfants.map((x) => (
+        <React.Fragment key={x.id}>{branche(x, niveau + 1, niveau < profondeur ? r.id : parentVisible)}</React.Fragment>
+      ))}
+    </>;
+    return (
+      <>
+        {carte(r, parentVisible, niveau > 1)}
+        {(enfants.length > 0 || replyingTo === r.id) && (niveau < profondeur
+          // Un trait sous l'avatar de la réponse, ses réponses en retrait.
+          ? <div className="ms-[29px] border-s-2 border-[#efece6] sm:ms-[33px]">{suite}</div>
+          : suite)}
+      </>
+    );
   };
 
   return (
@@ -231,82 +325,20 @@ export const DiscussionThread: React.FC = () => {
             </p>
           )}
           <ol className="divide-y divide-line">
-            {d.replies.map((r) => {
-              const mine = !!user && String(user.id) === String(r.author.id);
-              return (
-                <li key={r.id} id={`reponse-${r.id}`}
-                  className={`scroll-mt-24 border-s-2 py-4 ps-3 pe-1 transition-colors motion-reduce:transition-none sm:ps-4 ${highlight === r.id ? 'border-s-brand bg-brand-soft' : 'border-s-line'}`}>
-                  <div className="flex gap-3">
-                    <Avatar user={r.author} size={32} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px]">
-                        <AuthorName author={r.author} /> <RoleBadge author={r.author} /> <EnAttente show={r.en_attente} /> <BadgeIA ia={r.ia} />
-                        {r.reply_to && (
-                          <a href={`#reponse-${r.reply_to.id}`} className="inline-flex items-center gap-0.5 text-[12px] text-ink-faint hover:text-ink">
-                            <CornerDownRight className="h-3 w-3" /> {t('à {nom}', { nom: nomAffiche(r.reply_to) })}
-                          </a>
-                        )}
-                        <time dateTime={r.created_at} title={fullDate(r.created_at)} className="text-[12px] text-ink-faint">
-                          {timeAgo(r.created_at)}{r.edited_at ? ` · ${t('modifiée')}` : ''}
-                        </time>
-                      </div>
-                      {editing === r.id ? (
-                        <div className="mt-2">
-                          <MessageComposer initial={asHtml(r.body)} autoFocus attachments={false} placeholder={t('Ta réponse…')} submitLabel={t('Enregistrer')}
-                            onCancel={() => setEditing(null)}
-                            onSubmit={async (html) => { await updateReply(r.id, html); setEditing(null); await load(); }} />
-                        </div>
-                      ) : (
-                        <>
-                          <div dir="auto"><TipTapRenderer content={asHtml(r.body)} className="fd-comment-body mt-1.5 max-w-[65ch] break-words text-[15.5px] leading-relaxed text-ink" /></div>
-                          <Files files={r.attachments} />
-                          <div className="-ms-2 mt-1.5 flex flex-wrap items-center gap-0.5">
-                            <UtileButton kind="reponse" id={r.id} count={r.utile} active={r.user_utile} own={mine} />
-                            <button type="button" onClick={() => startReply(r)} className={action}>
-                              <CornerDownRight className="h-3.5 w-3.5" /> {t('Répondre')}
-                            </button>
-                            {r.can_edit && (
-                              <>
-                                {mine && (
-                                  <button type="button" onClick={() => setEditing(r.id)} className={action} aria-label={t('Modifier')}>
-                                    <Pencil className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Modifier')}</span>
-                                  </button>
-                                )}
-                                <IaAction kind="reponse" id={r.id} ia={r.ia} moderator={moderator} className={action} onDone={load} />
-                                <button type="button" onClick={() => removeReply(r)} aria-label={t('Supprimer')}
-                                  className={`${action} hover:!bg-[#fbecea] hover:!text-[#a23b34]`}>
-                                  <Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t('Supprimer')}</span>
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
+            {(arbreDesReponses.get(null) ?? []).map((r) => (
+              <li key={r.id}>{branche(r, 1, null)}</li>
+            ))}
           </ol>
 
           {/* Répondre */}
           <div ref={composer} id="repondre" className="mt-5 scroll-mt-24 rounded-2xl border border-line bg-white p-4">
             {isAuthenticated ? (
-              <>
-                {replyTo && (
-                  <p className="mb-2 flex items-center gap-1 text-[12.5px] text-ink-faint">
-                    <CornerDownRight className="h-3.5 w-3.5" /> {t('Réponse à')} <b className="font-semibold text-ink-soft">{nomAffiche(replyTo.author)}</b>
-                    <button type="button" onClick={() => setReplyTo(null)} className="ms-1 font-semibold text-brand-hover hover:underline">{t('Annuler')}</button>
-                  </p>
-                )}
-                <MessageComposer deferred={!composeRequested} autoFocus={composeRequested} placeholder={t('Ta réponse… (@pseudo pour mentionner quelqu’un)')} submitLabel={t('Répondre')}
-                  iaToggle
-                  onSubmit={async (html, fileIds, ia) => {
-                    await replyToDiscussion(d.id, html, replyTo?.id, fileIds, ia);
-                    setReplyTo(null);
-                    await load();
-                  }} />
-              </>
+              <MessageComposer deferred={!composeRequested} autoFocus={composeRequested} placeholder={t('Ta réponse… (@pseudo pour mentionner quelqu’un)')} submitLabel={t('Répondre')}
+                iaToggle
+                onSubmit={async (html, fileIds, ia) => {
+                  await replyToDiscussion(d.id, html, undefined, fileIds, ia);
+                  await load();
+                }} />
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[14px] text-ink-soft">{t('Connecte-toi pour répondre.')}</p>
