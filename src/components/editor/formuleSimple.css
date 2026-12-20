@@ -1,0 +1,14 @@
+/* Champ visuel de la formule des commentaires (FormuleSimple.tsx). */
+.fs-champ {
+  display: block; width: 100%; min-height: 52px; padding: 10px 12px; font-size: 21px;
+  border: 1px solid rgb(var(--c-line)); border-radius: 12px; outline: none;
+  background: rgb(var(--c-surface)); color: rgb(var(--c-ink));
+  --caret-color: rgb(var(--c-brand)); --selection-background-color: rgb(var(--c-brand-soft));
+  --placeholder-color: rgb(var(--c-ink-faint)); --contains-highlight-background-color: transparent;
+  transition: border-color .15s, box-shadow .15s;
+}
+.fs-champ:focus-within { border-color: rgb(var(--c-brand)); box-shadow: 0 0 0 3px rgb(var(--c-brand) / .15); }
+.fs-champ::part(menu-toggle), .fs-champ::part(virtual-keyboard-toggle) { display: none; }
+@media (pointer: coarse) { .fs-champ::part(virtual-keyboard-toggle) { display: flex; } }
+.fs-touche { font-size: 15px; }
+.fs-touche .katex { font-size: 1em; }

@@ -578,6 +578,17 @@ a:active { opacity: .72; }
 .fd-comment-body.tiptap-full-renderer .ProseMirror p { margin-bottom: .45rem; }
 .fd-comment-body.tiptap-full-renderer .ProseMirror > div > :last-child { margin-bottom: 0; }
 .fd-comment-body.tiptap-full-renderer .ProseMirror a { color: #15633c; text-decoration: underline; text-underline-offset: 2px; }
+/* Question citée en tête d'un commentaire (lib/citations.ts) : un clic ramène à l'énoncé. Variables : mode sombre compris. */
+.fd-comment-body.tiptap-full-renderer .ProseMirror blockquote[data-question] {
+  margin: .15rem 0 .55rem; padding: .45rem .75rem; border-inline-start: 3px solid rgb(var(--c-brand) / .45);
+  border-radius: 10px; background: rgb(var(--c-ink) / .035); font-size: 13.5px; line-height: 1.45;
+  color: rgb(var(--c-ink-faint)); font-style: normal; cursor: pointer; transition: background-color .15s;
+}
+.fd-comment-body.tiptap-full-renderer .ProseMirror blockquote[data-question]:hover { background: rgb(var(--c-brand) / .08); }
+.fd-comment-body.tiptap-full-renderer .ProseMirror blockquote[data-question]:focus-visible { outline: 2px solid rgb(var(--c-brand)); outline-offset: 2px; }
+.fd-comment-body.tiptap-full-renderer .ProseMirror blockquote[data-question] p { margin: 0; }
+.fd-comment-body.tiptap-full-renderer .ProseMirror blockquote[data-question] strong { color: rgb(var(--c-ink)); font-weight: 600; }
+.fd-comment-body.tiptap-full-renderer .ProseMirror blockquote[data-question] strong::after { content: ' \2197'; color: rgb(var(--c-brand)); font-weight: 400; }
 
 /* Leçon avec sommaire (11/11/2026) : le sommaire passe dans la marge selon la place réelle de la colonne de
    contenu (requête de conteneur), pas selon la largeur de l'écran — la barre latérale en prend 240 px et, à

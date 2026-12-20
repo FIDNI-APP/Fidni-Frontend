@@ -1,8 +1,9 @@
 // Onglet « Commentaires » d'un exercice, d'une leçon ou d'un examen (08/11/2026, séparé du forum le 09/11/2026 ; Natsu : « des
-// fois, les gens commentent sans poser de question »). On écrit directement, sans titre ni salon ; les réponses s'affichent
-// dessous (« à @x », repliées au-delà de 5), « utile », modifier, supprimer. Une notification ou une ligne de /discussions
-// arrive ici avec « ?fil=<commentaire> » (et « #reponse-<id> ») : le message visé est montré. Les discussions du forum qui
-// taguent ce contenu sont à part, en bas, et mènent au forum.
+// fois, les gens commentent sans poser de question »). On écrit directement, sans titre ni salon ; « utile », modifier,
+// supprimer. Une notification ou une ligne de /discussions arrive ici avec « ?fil=<commentaire> » (et « #reponse-<id> ») :
+// le message visé est montré. Les discussions du forum qui taguent ce contenu sont à part, en bas, et mènent au forum.
+// 20/12/2026 (Natsu) : réponses IMBRIQUÉES (une réponse à une réponse se range sous elle, 3 retraits au plus, repliées
+// au-delà de 5 au premier niveau) et citation d'une question (lib/citations.ts) : un clic sur l'encadré ramène à l'énoncé.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronDown, CornerDownRight, FileIcon, Loader2, Pencil, Trash2 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { MessageComposer } from './MessageComposer';
 import { AuthorName, Avatar, BadgeIA, EnAttente, IaAction, RoleBadge, UtileButton, fullDate, timeAgo } from './parts';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
+import { lireCitation, separerCitation, type QuestionCitable } from '@/lib/citations';
 
 type Sort = 'utiles' | 'recents' | 'anciens';
 const SORTS: { key: Sort; label: string }[] = [
@@ -29,8 +31,26 @@ const SORTS: { key: Sort; label: string }[] = [
   { key: 'anciens', label: 'Plus anciens' },
 ];
 const SORT_KEY = 'fidni:discussion-contenu:tri';
-const FOLD_AFTER = 5;   // réponses affichées sans repli
+const FOLD_AFTER = 5;   // réponses (premier niveau) affichées sans repli
 const FOLDED_SHOWN = 3; // repliées : les dernières restent visibles
+const PROFONDEUR = 3;   // retraits au plus (2 sur téléphone) : plus loin, même retrait avec « à @x »
+const PROFONDEUR_TELEPHONE = 2;
+
+/** Réponses d'un commentaire en arbre : réponse visée → ses réponses (null : réponses au commentaire lui-même). */
+function arbre(replies: DiscussionReply[]): Map<number | null, DiscussionReply[]> {
+  const ids = new Set(replies.map((r) => r.id));
+  const m = new Map<number | null, DiscussionReply[]>();
+  for (const r of replies) {
+    // Réponse visée supprimée ou pas encore validée (invisible ici) : la réponse remonte au premier niveau.
+    const parent = r.reply_to && ids.has(r.reply_to.id) ? r.reply_to.id : null;
+    m.set(parent, [...(m.get(parent) ?? []), r]);
+  }
+  return m;
+}
+
+/** Une réponse et toutes celles qui la suivent dans l'arbre. */
+const descendance = (m: Map<number | null, DiscussionReply[]>, id: number): number =>
+  (m.get(id) ?? []).reduce((n, r) => n + 1 + descendance(m, r.id), 0);
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** Messages repris des anciens commentaires : parfois du texte brut ; les autres sont déjà en HTML. */
@@ -69,7 +89,11 @@ export const ContentComments: React.FC<{
   page: DiscussionPage | null;
   /** Un message écrit, modifié ou supprimé : la page relit la liste (pastille de l'onglet). */
   onChanged: () => void;
-}> = ({ contentId, page, onChanged }) => {
+  /** Questions du contenu qu'on peut citer (exercice, devoir ; rien pour une leçon). */
+  questions?: QuestionCitable[];
+  /** Clic sur une citation : la page montre la question dans l'énoncé. */
+  onVoirQuestion?: (path: string) => void;
+}> = ({ contentId, page, onChanged, questions, onVoirQuestion }) => {
   const { user, isAuthenticated } = useAuth();
   const { openModal } = useAuthModal();
   const { hash } = useLocation();
@@ -80,6 +104,15 @@ export const ContentComments: React.FC<{
   const [editing, setEditing] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const [highlight, setHighlight] = useState<string | null>(null);
+  // Téléphone : deux retraits au plus, sinon les boutons d'une réponse passent sur deux lignes.
+  const [profondeur, setProfondeur] = useState(PROFONDEUR);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const suivre = () => setProfondeur(mq.matches ? PROFONDEUR_TELEPHONE : PROFONDEUR);
+    suivre();
+    mq.addEventListener('change', suivre);
+    return () => mq.removeEventListener('change', suivre);
+  }, []);
   const [forum, setForum] = useState<DiscussionCardData[]>([]);
   const [derniere, setDerniere] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -214,7 +247,7 @@ export const ContentComments: React.FC<{
       <p className="mb-1.5 flex items-center gap-1 text-[12.5px] text-ink-faint">
         <CornerDownRight className="h-3.5 w-3.5" /> {t('Réponse à')} <b className="font-semibold text-ink-soft">{nomAffiche((target ?? d).author)}</b>
       </p>
-      <MessageComposer autoFocus placeholder={t('Ta réponse…')} submitLabel={t('Répondre')} iaToggle
+      <MessageComposer autoFocus placeholder={t('Ta réponse…')} submitLabel={t('Répondre')} iaToggle questions={questions}
         onCancel={() => setReplyingTo(null)}
         onSubmit={async (html, fileIds, ia) => {
           await replyToDiscussion(d.id, html, target?.id ?? null, fileIds, ia);
@@ -224,16 +257,18 @@ export const ContentComments: React.FC<{
     </div>
   );
 
-  const action = 'inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] font-semibold text-ink-faint transition-colors hover:bg-[#f2f1ee] hover:text-ink';
+  const action = 'inline-flex h-8 items-center gap-1 rounded-lg px-1.5 sm:px-2 text-[12.5px] font-semibold text-ink-faint transition-colors hover:bg-[#f2f1ee] hover:text-ink';
 
-  /** Un commentaire (racine) ou une réponse. */
-  const card = (d: DiscussionDetail, r: DiscussionReply | null) => {
+  /** Un commentaire (racine) ou une réponse. `parentVisible` : le message juste au-dessus dans l'arbre. */
+  const card = (d: DiscussionDetail, r: DiscussionReply | null, parentVisible: number | null = null) => {
     const key = r ? `r${r.id}` : `d${d.id}`;
     const domId = r ? `reponse-${r.id}` : `discussion-${d.id}`;
     const author = r ? r.author : d.author;
     const own = mine(author);
     const body = r ? r.body : d.body;
     const canEdit = r ? r.can_edit : d.can_edit;
+    // « à @x » seulement quand le retrait ne le dit pas déjà (au-delà de la profondeur affichée).
+    const aQui = r?.reply_to && r.reply_to.id !== parentVisible ? r.reply_to : null;
     return (
       <article key={key} id={domId}
         className={`-mx-2 scroll-mt-24 rounded-xl px-2 transition-colors duration-700 motion-reduce:transition-none ${r ? 'py-2' : 'py-2.5'} ${highlight === domId ? 'bg-brand-soft' : ''}`}>
@@ -245,9 +280,9 @@ export const ContentComments: React.FC<{
               <RoleBadge author={author} />
               <EnAttente show={r ? r.en_attente : d.en_attente} />
               <BadgeIA ia={r ? r.ia : d.ia} />
-              {r?.reply_to && (
+              {aQui && (
                 <span className="inline-flex items-center gap-0.5 text-[12px] text-ink-faint">
-                  <CornerDownRight className="h-3 w-3" /> {t('à {nom}', { nom: nomAffiche(r.reply_to) })}
+                  <CornerDownRight className="h-3 w-3" /> {t('à {nom}', { nom: nomAffiche(aQui) })}
                 </span>
               )}
               <time dateTime={r ? r.created_at : d.created_at} title={fullDate(r ? r.created_at : d.created_at)} className="text-[12px] text-ink-faint">
@@ -257,7 +292,9 @@ export const ContentComments: React.FC<{
 
             {editing === key ? (
               <div className="mt-2">
-                <MessageComposer autoFocus attachments={false} initial={asHtml(body)} placeholder={r ? t('Ta réponse…') : t('Ton commentaire…')} submitLabel={t('Enregistrer')}
+                <MessageComposer autoFocus attachments={false} initial={asHtml(separerCitation(body).reste)}
+                  initialCitation={lireCitation(separerCitation(body).citation)} questions={questions}
+                  placeholder={r ? t('Ta réponse…') : t('Ton commentaire…')} submitLabel={t('Enregistrer')}
                   onCancel={() => setEditing(null)}
                   onSubmit={async (html) => {
                     if (r) await updateReply(r.id, html);
@@ -300,9 +337,30 @@ export const ContentComments: React.FC<{
     );
   };
 
+  /** Une réponse, le champ pour lui répondre, puis ses propres réponses en retrait (PROFONDEUR retraits au plus). */
+  const branche = (d: DiscussionDetail, m: Map<number | null, DiscussionReply[]>, r: DiscussionReply, niveau: number, parentVisible: number | null): React.ReactNode => {
+    const enfants = m.get(r.id) ?? [];
+    const suite = <>
+      {replyingTo === `r${r.id}` && replyForm(d, r)}
+      {enfants.map((x) => branche(d, m, x, niveau + 1, niveau < profondeur ? r.id : parentVisible))}
+    </>;
+    return (
+      <React.Fragment key={r.id}>
+        {card(d, r, parentVisible)}
+        {(enfants.length > 0 || replyingTo === `r${r.id}`) && (niveau < profondeur
+          // Un trait sous l'avatar de la réponse (28 px), ses réponses en retrait.
+          ? <div className="ms-[13px] border-s-2 border-[#efece6] ps-3 sm:ps-4">{suite}</div>
+          : suite)}
+      </React.Fragment>
+    );
+  };
+
   const thread = (d: DiscussionDetail) => {
-    const folded = d.replies.length > FOLD_AFTER && !expanded.has(d.id) ? d.replies.length - FOLDED_SHOWN : 0;
-    const shown = folded ? d.replies.slice(-FOLDED_SHOWN) : d.replies;
+    const m = arbre(d.replies);
+    const premiers = m.get(null) ?? [];
+    const plies = premiers.length > FOLD_AFTER && !expanded.has(d.id) ? premiers.slice(0, premiers.length - FOLDED_SHOWN) : [];
+    const shown = plies.length ? premiers.slice(-FOLDED_SHOWN) : premiers;
+    const folded = plies.reduce((n, r) => n + 1 + descendance(m, r.id), 0);
     const open = d.replies.length > 0 || replyingTo === `d${d.id}`;
     return (
       <li key={d.id} className="py-3 first:pt-0 last:pb-0">
@@ -314,20 +372,34 @@ export const ContentComments: React.FC<{
             {folded > 0 && (
               <button type="button" onClick={() => setExpanded((prev) => new Set(prev).add(d.id))}
                 className="my-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12.5px] font-semibold text-brand-hover hover:bg-brand-soft">
-                <ChevronDown className="h-3.5 w-3.5" /> {t('Voir les {n} réponses précédentes', { n: folded })}
+                <ChevronDown className="h-3.5 w-3.5" /> {folded > 1 ? t('Voir les {n} réponses précédentes', { n: folded }) : t('Voir la réponse précédente')}
               </button>
             )}
-            {shown.map((r) => (
-              <React.Fragment key={r.id}>
-                {card(d, r)}
-                {replyingTo === `r${r.id}` && replyForm(d, r)}
-              </React.Fragment>
-            ))}
+            {shown.map((r) => branche(d, m, r, 1, null))}
           </div>
         )}
       </li>
     );
   };
+
+  // Clic (ou Entrée) sur une citation : la question dans l'énoncé.
+  const versQuestion = (e: React.MouseEvent | React.KeyboardEvent) => {
+    if ('key' in e && e.key !== 'Enter') return;
+    const bloc = (e.target as Element).closest?.('blockquote[data-question]');
+    const path = bloc?.getAttribute('data-question');
+    if (!path || !onVoirQuestion) return;
+    e.preventDefault();
+    onVoirQuestion(path);
+  };
+  const liste = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!onVoirQuestion) return;
+    liste.current?.querySelectorAll('blockquote[data-question]').forEach((b) => {
+      b.setAttribute('tabindex', '0');
+      b.setAttribute('role', 'link');
+      b.setAttribute('title', t('Voir la question dans l’énoncé'));
+    });
+  });
 
   return (
     <section id="discussion" className="scroll-mt-20 rounded-2xl border border-line bg-white p-5 sm:p-6">
@@ -350,7 +422,7 @@ export const ContentComments: React.FC<{
 
       {isAuthenticated ? (
         <div className={roots.length > 0 ? 'mb-6' : ''}>
-          <MessageComposer deferred placeholder={t('Écris un commentaire…')} submitLabel={t('Publier')} iaToggle
+          <MessageComposer deferred questions={questions} placeholder={t('Écris un commentaire…')} submitLabel={t('Publier')} iaToggle
             onSubmit={async (html, fileIds, ia) => {
               const d = await createComment(contentId, html, fileIds, ia);
               // Reste en tête tant qu'elle n'est pas relue dans la première page.
@@ -359,9 +431,8 @@ export const ContentComments: React.FC<{
               onChanged();
             }} />
           <p className="mt-1.5 text-[12px] text-ink-faint">
-            {t('Les maths s’écrivent entre')} <code className="rounded bg-[#f2f1ee] px-1 font-mono text-[11.5px]">$ $</code>
-            {t(', par exemple')} <code className="rounded bg-[#f2f1ee] px-1 font-mono text-[11.5px]">$f'(x) = 2x$</code>
-            {t(', ou avec le bouton Formule.')}
+            {t('Une formule : le bouton Formule, ou')} <code className="rounded bg-[#f2f1ee] px-1 font-mono text-[11.5px]">$x^2$</code>
+            {t('dans le texte.')}
           </p>
         </div>
       ) : (
@@ -379,7 +450,9 @@ export const ContentComments: React.FC<{
           {[0, 1].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-[#f7f6f3]" />)}
         </div>
       )}
-      {roots.length > 0 && <ul className="divide-y divide-line">{roots.map(thread)}</ul>}
+      {roots.length > 0 && (
+        <ul ref={liste} className="divide-y divide-line" onClick={versQuestion} onKeyDown={versQuestion}>{roots.map(thread)}</ul>
+      )}
       {page && derniere < page.pages && (
         <button type="button" onClick={more} disabled={loadingMore}
           className="mt-3 inline-flex min-h-10 items-center gap-2 font-semibold text-brand-hover hover:underline">

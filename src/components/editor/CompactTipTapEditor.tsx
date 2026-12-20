@@ -46,6 +46,8 @@ import { MiniMathIcon } from './minimath/MiniMathIcon';
 const EquationRibbon = lazy(() => import('./word/EquationRibbon'));
 const WordEditor = lazy(() => import('./word/WordEditor'));
 const VariationTableDialog = lazy(() => import('./word/VariationTable'));
+// Commentaires (20/12/2026) : formule tapée dans un champ visuel, sans code LaTeX.
+const FormuleSimple = lazy(() => import('./FormuleSimple'));
 
 export interface CompactTipTapEditorProps {
   content?: string;
@@ -665,9 +667,15 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
     <Suspense fallback={null}><EquationRibbon editor={editor} eq={eq} onMiniMath={miniMathHost.openMiniMath} /></Suspense>
   );
 
+  const formulaForm = composer && <FormulaForm mode="insert" initial={composer} onSubmit={insertFormula} onCancel={closeComposer} />;
   const composerPanel = composer && (
     <div className={`bg-[#fbfaf8] ${comment ? 'border-t' : 'border-b'} border-line`}>
-      <FormulaForm mode="insert" initial={composer} onSubmit={insertFormula} onCancel={closeComposer} />
+      {comment ? (
+        <Suspense fallback={formulaForm}>
+          <FormuleSimple mode="insert" latex={composer.latex} secours={formulaForm}
+            onSubmit={(latex) => insertFormula({ latex, display: false })} onCancel={closeComposer} />
+        </Suspense>
+      ) : formulaForm}
     </div>
   );
 
@@ -801,10 +809,16 @@ const CompactTipTapEditor: React.FC<CompactTipTapEditorProps> = ({
       {/* Bulle de modification, accrochée à la formule cliquée. */}
       <FloatingPanel anchorRef={editAnchor} open={!!editing} onClose={() => closeEdit(false)} placement="bottom-start"
         role="dialog" className={`w-[min(380px,calc(100vw-16px))] rounded-xl border border-line bg-white ${SHADOW}`}>
-        {editing && (
+        {editing && (comment ? (
+          <Suspense fallback={null}>
+            <FormuleSimple key={`${editing.pos}:${editing.latex}`} mode="edit" latex={editing.latex}
+              onSubmit={(latex) => updateFormula({ latex, display: editing.display })} onDelete={deleteFormula} onCancel={() => closeEdit(true)}
+              secours={<FormulaForm mode="edit" initial={editing} onSubmit={updateFormula} onDelete={deleteFormula} onCancel={() => closeEdit(true)} />} />
+          </Suspense>
+        ) : (
           <FormulaForm key={`${editing.pos}:${editing.latex}`} mode="edit" initial={editing}
             onSubmit={updateFormula} onDelete={deleteFormula} onCancel={() => closeEdit(true)} />
-        )}
+        ))}
       </FloatingPanel>
     </div>
   );
