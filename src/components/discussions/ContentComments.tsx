@@ -19,6 +19,7 @@ import {
 } from '@/lib/api/discussionsApi';
 import type { FileAttachment } from '@/types/fileAttachment';
 import { MessageComposer } from './MessageComposer';
+import { arbre, descendance, useProfondeur } from './arbreReponses';
 import { AuthorName, Avatar, BadgeIA, EnAttente, IaAction, RoleBadge, UtileButton, fullDate, timeAgo } from './parts';
 import { t } from '@/i18n';
 import { nomAffiche } from '@/lib/nomAffiche';
@@ -33,24 +34,6 @@ const SORTS: { key: Sort; label: string }[] = [
 const SORT_KEY = 'fidni:discussion-contenu:tri';
 const FOLD_AFTER = 5;   // réponses (premier niveau) affichées sans repli
 const FOLDED_SHOWN = 3; // repliées : les dernières restent visibles
-const PROFONDEUR = 3;   // retraits au plus (2 sur téléphone) : plus loin, même retrait avec « à @x »
-const PROFONDEUR_TELEPHONE = 2;
-
-/** Réponses d'un commentaire en arbre : réponse visée → ses réponses (null : réponses au commentaire lui-même). */
-function arbre(replies: DiscussionReply[]): Map<number | null, DiscussionReply[]> {
-  const ids = new Set(replies.map((r) => r.id));
-  const m = new Map<number | null, DiscussionReply[]>();
-  for (const r of replies) {
-    // Réponse visée supprimée ou pas encore validée (invisible ici) : la réponse remonte au premier niveau.
-    const parent = r.reply_to && ids.has(r.reply_to.id) ? r.reply_to.id : null;
-    m.set(parent, [...(m.get(parent) ?? []), r]);
-  }
-  return m;
-}
-
-/** Une réponse et toutes celles qui la suivent dans l'arbre. */
-const descendance = (m: Map<number | null, DiscussionReply[]>, id: number): number =>
-  (m.get(id) ?? []).reduce((n, r) => n + 1 + descendance(m, r.id), 0);
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** Messages repris des anciens commentaires : parfois du texte brut ; les autres sont déjà en HTML. */
@@ -104,15 +87,7 @@ export const ContentComments: React.FC<{
   const [editing, setEditing] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const [highlight, setHighlight] = useState<string | null>(null);
-  // Téléphone : deux retraits au plus, sinon les boutons d'une réponse passent sur deux lignes.
-  const [profondeur, setProfondeur] = useState(PROFONDEUR);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 639px)');
-    const suivre = () => setProfondeur(mq.matches ? PROFONDEUR_TELEPHONE : PROFONDEUR);
-    suivre();
-    mq.addEventListener('change', suivre);
-    return () => mq.removeEventListener('change', suivre);
-  }, []);
+  const profondeur = useProfondeur();
   const [forum, setForum] = useState<DiscussionCardData[]>([]);
   const [derniere, setDerniere] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
