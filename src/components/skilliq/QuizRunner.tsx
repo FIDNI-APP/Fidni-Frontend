@@ -6,7 +6,7 @@
 // bonnes. Clavier : 1 à 6 (ou A à F) pour répondre, Entrée pour valider puis continuer, ← → pour changer de question.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, ChevronDown, ChevronLeft, Loader2, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, Flame, Loader2, RotateCcw, X } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { useHideMobileTabBar } from '@/components/layout/nav';
 import { checkAnswer, submitQuiz } from './api';
@@ -45,7 +45,7 @@ const Focus: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
 /** En-tête du plein écran : quitter, la barre des questions, le numéro. */
 const Top: React.FC<{ onQuit: () => void; children?: React.ReactNode; count?: React.ReactNode }> = ({ onQuit, children, count }) => (
   <header className="shrink-0 border-b border-line pt-[env(safe-area-inset-top)]">
-    <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-3 px-3 sm:px-4">
+    <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-3 sm:px-4 lg:px-8">
       <button type="button" onClick={onQuit} aria-label={t('Quitter le quiz')} title={t('Le passage est gardé')}
         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-soft transition-colors hover:bg-white hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
         <X className="h-5 w-5" aria-hidden />
@@ -60,11 +60,13 @@ const Top: React.FC<{ onQuit: () => void; children?: React.ReactNode; count?: Re
 export const RunnerSkeleton: React.FC<{ name: string; onQuit: () => void }> = ({ name, onQuit }) => (
   <Focus label={name}>
     <Top onQuit={onQuit}><div className="h-1.5 w-full animate-pulse rounded-full bg-line" /></Top>
-    <div className="mx-auto w-full max-w-2xl flex-1 px-4 pt-8" role="status" aria-label={t('Chargement')}>
-      <p className="text-[12px] font-semibold text-ink-faint">{name}</p>
-      <div className="mt-4 h-5 w-11/12 animate-pulse rounded bg-[#efece6]" />
-      <div className="mt-3 h-5 w-2/3 animate-pulse rounded bg-[#efece6]" />
-      <div className="mt-8 flex flex-col gap-3">
+    <div className="mx-auto w-full max-w-2xl flex-1 px-4 pt-8 lg:grid lg:max-w-7xl lg:grid-cols-2 lg:content-start lg:gap-x-14 lg:px-12 lg:pt-14" role="status" aria-label={t('Chargement')}>
+      <div>
+        <p className="text-[12px] font-semibold text-ink-faint">{name}</p>
+        <div className="mt-4 h-5 w-11/12 animate-pulse rounded bg-[#efece6]" />
+        <div className="mt-3 h-5 w-2/3 animate-pulse rounded bg-[#efece6]" />
+      </div>
+      <div className="mt-8 flex flex-col gap-3 lg:mt-0">
         {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl border border-line bg-white" />)}
       </div>
     </div>
@@ -258,7 +260,7 @@ export const QuizRunner: React.FC<{
         <div className="h-full bg-brand" style={{ width: ((total - missing.length) / total) * 100 + '%' }} />
       </div>
       <div id="quiz-navigation" hidden={!showQuestions} className="max-h-[30dvh] shrink-0 overflow-y-auto border-b border-line bg-white">
-        <div role="group" aria-label={t('Questions du quiz')} className="mx-auto flex max-w-2xl flex-wrap gap-2 px-4 py-3">
+        <div role="group" aria-label={t('Questions du quiz')} className="mx-auto flex max-w-2xl flex-wrap gap-2 px-4 py-3 lg:max-w-7xl lg:px-12">
           {questions.map((question, i) => {
             const c = checked[question.id];
             const status = c ? (c.is_correct ? 'Question {n}, juste' : 'Question {n}, fausse') : 'Question {n}, pas encore corrigée';
@@ -275,14 +277,17 @@ export const QuizRunner: React.FC<{
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-6 sm:pt-10">
+        {/* Ordinateur : la question à gauche (l’explication vient dessous), les réponses à droite. */}
+        <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-6 sm:pt-10 lg:grid lg:max-w-7xl lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:px-12 lg:pt-16">
+          <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-faint">
             <TypeIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="truncate">{t(QUIZ_TYPE[type].label)}</span>
+            {q.defi && <span className="ms-2 inline-flex shrink-0 items-center gap-1 rounded-md bg-gold-soft px-2 py-0.5 text-[12.5px] text-gold-strong"><Flame className="h-3.5 w-3.5" aria-hidden /> {t('Défi')}</span>}
           </p>
           <h2 id="quiz-question" className={`mt-3 text-ink ${long
-            ? 'text-[16.5px] font-normal leading-[1.75]'
-            : 'text-[22px] font-medium leading-snug sm:text-[27px]'}`}>
+            ? 'text-[16.5px] font-normal leading-[1.75] lg:text-[18px]'
+            : 'text-[22px] font-medium leading-snug sm:text-[27px] lg:text-[30px]'}`}>
             <MathText text={q.question} />
           </h2>
           {multi && (
@@ -291,9 +296,10 @@ export const QuizRunner: React.FC<{
               {!correction && <span className="fd-nums font-normal text-ink-faint">{sel.length}/{need}</span>}
             </p>
           )}
+          </div>
 
           <div role={multi ? 'group' : 'radiogroup'} aria-labelledby="quiz-question" aria-describedby={multi ? 'quiz-consigne' : undefined}
-            className="mt-6 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+            className="mt-6 divide-y divide-line self-start overflow-hidden rounded-xl border border-line bg-white lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
             {q.options.map((opt, i) => {
               const selected = sel.includes(i);
               const right = !!correction && rightSet.includes(i);
@@ -304,11 +310,11 @@ export const QuizRunner: React.FC<{
               return (
                 <button key={i} type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={selected} onClick={() => choose(i)}
                   aria-disabled={checking || !!correction}
-                  className={`flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${box} ${correction ? 'cursor-default' : ''}`}>
+                  className={`flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-start lg:min-h-[84px] lg:gap-4 lg:px-6 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${box} ${correction ? 'cursor-default' : ''}`}>
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center border text-[13px] font-semibold ${multi ? 'rounded-lg' : 'rounded-full'} ${dot}`} aria-hidden>
                     {letter(i)}
                   </span>
-                  <MathText text={opt} className="min-w-0 flex-1 text-[16px] leading-relaxed text-ink" />
+                  <MathText text={opt} className="min-w-0 flex-1 text-[16px] leading-relaxed text-ink lg:text-[18px]" />
                   {right ? <Check size={18} className="shrink-0 text-brand-hover" aria-label={t('Bonne réponse')} />
                     : wrong ? <X size={18} className="shrink-0 text-gold-strong" aria-label={t('Mauvaise réponse')} />
                       : selected && <Check size={18} className="shrink-0 text-ink" aria-hidden />}
@@ -319,6 +325,7 @@ export const QuizRunner: React.FC<{
             })}
           </div>
 
+          <div className="min-w-0 lg:col-start-1">
           {correction && (
             <ExplanationBox id="quiz-explication" text={correction.explanation} theoremes={correction.theoremes}
               className="mt-6 scroll-mb-4" />
@@ -328,12 +335,13 @@ export const QuizRunner: React.FC<{
               {t('La correction n’a pas pu se charger. Vérifie ta connexion, puis valide à nouveau.')}
             </p>
           )}
+          </div>
         </div>
       </div>
 
       <footer className="shrink-0 border-t border-line bg-white pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
         {error && (
-          <div role="alert" className="mx-auto mb-3 flex w-full max-w-2xl flex-wrap items-center gap-3 px-4">
+          <div role="alert" className="mx-auto mb-3 flex w-full max-w-2xl flex-wrap items-center gap-3 px-4 lg:max-w-7xl lg:px-12">
             <p className="flex-1 text-[13.5px] text-gold-strong">
               {error === 'expire' ? t('Ce passage a expiré (commencé il y a plus de 24 h).') : t('L’envoi a échoué. Vérifie ta connexion.')}
             </p>
@@ -342,7 +350,7 @@ export const QuizRunner: React.FC<{
               : <button type="button" onClick={() => submit()} className="fd-btn-ghost min-h-9 text-[13px]">{t('Réessayer')}</button>}
           </div>
         )}
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 lg:max-w-7xl lg:px-12">
           {correction ? (
             <p role="status" className="flex min-w-0 flex-1 items-center gap-3">
               <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${correct ? 'bg-brand' : 'bg-gold'}`} aria-hidden>
@@ -374,7 +382,7 @@ export const QuizRunner: React.FC<{
           {primary}
         </div>
         {!correction && (
-          <p className="mx-auto mt-2 hidden w-full max-w-2xl items-center justify-end gap-1.5 px-4 text-[11.5px] text-ink-faint sm:flex">
+          <p className="mx-auto mt-2 hidden w-full max-w-2xl items-center justify-end gap-1.5 px-4 text-[11.5px] text-ink-faint sm:flex lg:max-w-7xl lg:px-12">
             <Kbd>1</Kbd>–<Kbd>{Math.min(q.options.length, 9)}</Kbd> {t('répondre')} · <Kbd>{t('Entrée')}</Kbd> {t('valider')} · <Kbd>←</Kbd><Kbd>→</Kbd> {t('naviguer')}
           </p>
         )}

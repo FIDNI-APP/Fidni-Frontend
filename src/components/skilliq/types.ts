@@ -77,6 +77,8 @@ export interface CorrectionItem {
   explanation: string;
   /** Théorèmes évalués par la question. */
   theoremes?: string[];
+  /** Défi : posée à la fin du quiz, sur ce que les élèves réussissent le moins (23/12/2026). */
+  defi?: boolean;
 }
 
 /** Quiz commencé, pas encore envoyé (GET /skill-assessments/en-cours/) : « Reprendre ». */
@@ -112,6 +114,8 @@ export interface QuizQuestion {
   id: number; question: string; options: string[]; difficulty: Difficulty;
   /** Nombre de bonnes réponses (plus d'une : cases à cocher, « Choisis {n} réponses ») ; jamais lesquelles. */
   nb_bonnes?: number;
+  /** Défi (fin du quiz). */
+  defi?: boolean;
 }
 
 /** Nombre de réponses à cocher pour cette question (1 pour une question à une seule bonne réponse). */
@@ -189,5 +193,3 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 
 
 export const frDate = (iso: string) => new Date(iso).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 
-/** Couleurs du score : vert à partir de 50 %, or en dessous (jamais rouge : ce n'est pas une faute). */
-export const RING = { good: '#1a7a4a', low: '#c0892f', track: '#efece6' } as const;

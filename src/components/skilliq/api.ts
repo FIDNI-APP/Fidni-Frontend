@@ -27,6 +27,11 @@ export const getNew = async () => {
   return Object.fromEntries(rows.map((r) => [quizKey(r.niveau, r.chapitre, typeOf(r)), r.depuis])) as Record<string, string>;
 };
 
+/** Ce que contiennent les quiz prêts d'un niveau, par type puis par chapitre : ses théorèmes, son nombre de défis. */
+export type QuizContents = Partial<Record<QuizType, Record<string, { theoremes: string[]; defis: number }>>>;
+export const getContents = async (levelId?: number | null) =>
+  ((await api.get('/skill-assessments/contenu/', { params: params(levelId) })).data ?? {}) as QuizContents;
+
 /** Dernier résultat de l'élève pour chaque quiz passé (un par chapitre, niveau et type). */
 export const getMine = async () => ((await api.get('/skill-assessments/my/')).data ?? []) as SkillAssessment[];
 

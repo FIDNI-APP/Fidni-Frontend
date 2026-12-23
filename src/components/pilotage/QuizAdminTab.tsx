@@ -12,7 +12,7 @@
 // choisi ; l'autre onglet montre combien de questions y attendent une relecture.
 import { confirmer } from '@/lib/confirmer';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, CheckCheck, ChevronRight, Eye, EyeOff, Loader2, Mountain, Plus, Search, Target, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, CheckCheck, ChevronRight, Eye, EyeOff, Flame, Loader2, Mountain, Plus, Search, Target, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api/apiClient';
 import { getClassLevels } from '@/lib/api';
 import { MathText } from '@/components/skilliq/MathText';
@@ -39,6 +39,8 @@ interface Question {
   correct_answers?: number[];
   difficulty: 'easy' | 'medium' | 'hard'; explanation: string; en_ligne: boolean;
   source?: string; a_relire?: boolean; motif?: string; theoremes?: TheoremRef[];
+  /** Défi (23/12/2026) : posée à la fin du quiz, avec l’étiquette « Défi ». */
+  defi?: boolean;
 }
 interface Detail {
   chapitre: { id: number; name: string; domaine: string; niveau: { id: number; name: string }; niveaux: string[]; theoremes: ChapterTheorem[] };
@@ -120,6 +122,7 @@ const QuestionCard: React.FC<{
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <span className="text-[11.5px] text-ink-faint">{DIFF.find((x) => x.key === value.difficulty)?.label}</span>
+            {value.defi && <span className="inline-flex items-center gap-1 rounded-md bg-gold-soft px-2 py-0.5 text-[11.5px] font-semibold text-gold-strong"><Flame className="h-3 w-3" aria-hidden /> Défi</span>}
             {goods.length > 1 && (
               <span className="rounded-full bg-[#f2f1ee] px-2 py-0.5 text-[11.5px] font-semibold text-ink-soft" title="L’élève doit cocher toutes les bonnes réponses, et rien d’autre">
                 {goods.length} bonnes réponses
@@ -210,6 +213,10 @@ const QuestionCard: React.FC<{
           <button key={x.key} type="button" aria-pressed={d.difficulty === x.key} onClick={() => set({ difficulty: x.key })}
             className={`rounded-full border px-3 py-1 text-[12.5px] ${d.difficulty === x.key ? 'border-ink bg-ink text-white' : 'border-line text-ink-soft hover:text-ink'}`}>{x.label}</button>
         ))}
+        <label className="ms-3 inline-flex min-h-9 cursor-pointer items-center gap-2 text-[12.5px] text-ink">
+          <input type="checkbox" checked={!!d.defi} onChange={(e) => set({ defi: e.target.checked })} className="h-4 w-4 accent-[#1a7a4a]" />
+          <span><span className="font-semibold">Défi</span> <span className="text-ink-faint">— posée à la fin du quiz</span></span>
+        </label>
       </div>
       <p className="mt-3 text-[12.5px] font-semibold text-ink">Théorèmes évalués <span className="font-normal text-ink-faint">— pour le bilan de l’élève</span></p>
       {theorems.length === 0
@@ -267,7 +274,7 @@ const ChapterQuiz: React.FC<{ chapterId: number; levelId: number; type: QuizType
   const saveQuestion = async (d: Draft) => {
     const goods = goodsOf(d);
     const body = { question: d.question, options: d.options, correct_answer: goods[0], correct_answers: goods, difficulty: d.difficulty,
-      explanation: d.explanation, theoremes: (d.theoremes ?? []).map((t) => t.id) };
+      explanation: d.explanation, defi: !!d.defi, theoremes: (d.theoremes ?? []).map((t) => t.id) };
     if (d.id) await api.patch(`/pilotage/quiz/question/${d.id}/`, body);
     else await api.post(`/pilotage/quiz/chapitre/${chapterId}/`, { ...body, ...niveau });
     setEditing(null); await load(); onChanged();

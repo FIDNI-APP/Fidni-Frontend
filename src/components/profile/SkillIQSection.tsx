@@ -1,22 +1,16 @@
-// src/components/profile/SkillIQSection.tsx — Quiz par chapitre (/skill-iq), refonte du 11/10/2026.
-// La page part du niveau de l'élève (programme et maîtrise de Ma progression) :
-//  - aucun quiz prêt pour son niveau (la production aujourd'hui) : un état vide honnête, avec de quoi travailler
-//    tout de suite (les exercices de son chapitre le plus fragile, sa progression) et les chapitres prévus, repliés ;
-//  - des quiz prêts : le prochain à passer (le chapitre le plus fragile pas encore testé), puis tous les quiz du niveau ;
-//  - barre de niveaux (13/10/2026) : « Mon niveau » par défaut, puis les autres niveaux qui ont des quiz, au choix ;
-//    visiteur : une invitation à créer son compte.
-// Un quiz = (chapitre, niveau) depuis le 13/10/2026 : jamais les questions d'un autre niveau.
-// Lien profond : /skill-iq?chapitre=<id>[&niveau=<id>][&retour=/revisions/ds/12] lance le quiz, ou dit qu'il n'est pas encore prêt ;
-// `retour` donne « Retour à mon DS » après le résultat ; `&resultat=1` rouvre le dernier résultat. Les éléments sont dans
-// components/skilliq/. 14/10/2026 : un quiz commencé se reprend (gardé sur le serveur) ; un quiz passé rouvre son
-// dernier résultat, correction comprise (GET /skill-assessments/chapter/<id>/).
-// 31/10/2026 : deux quiz par chapitre, le quiz du cours et l'approfondissement (&type=approfondissement dans le lien).
+// src/components/profile/SkillIQSection.tsx — Quiz par chapitre (/skill-iq), refait le 23/12/2026 sur toute la largeur.
+// Trois écrans : choisir (QuizBoard : les chapitres à gauche, le chapitre choisi à droite), passer (QuizRunner, plein
+// écran), récapitulatif (QuizResult). Le niveau de l'élève est ouvert d'abord ; les autres sont dans la barre du haut.
+// Un quiz = (chapitre, niveau, type) : jamais les questions d'un autre niveau ; deux types, le cours et l'approfondissement.
+// Lien profond : /skill-iq?chapitre=<id>[&niveau=<id>][&type=approfondissement][&retour=/revisions/ds/12] lance le quiz, ou
+// dit qu'il n'est pas encore prêt ; `retour` donne « Retour à mon DS » après le résultat ; `&resultat=1` rouvre le dernier
+// résultat. Un quiz commencé se reprend (gardé sur le serveur) ; aucun quiz au niveau de l'élève : ComingSoon.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Brain, Dumbbell, Hourglass, RotateCcw, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOpenSignup } from '@/components/auth/SignupPrompt';
-import { Page, PageHeader, EmptyState, Section } from '@/components/space/Page';
+import { Page, PageHeader, EmptyState } from '@/components/space/Page';
 import { exercisesHome } from '@/components/layout/nav';
 import { profileLevel } from '@/lib/api/hubApi';
 import { trackAction } from '@/lib/usage';
@@ -25,15 +19,15 @@ import type { User } from '@/types';
 import { findChapter, getEnCours, getLastResult, getQuiz, getTaxonomy, type TaxonomyLevel } from '@/components/skilliq/api';
 import { ComingSoon } from '@/components/skilliq/ComingSoon';
 import { SEO } from '@/components/layout/SEO';
-import { LevelQuizzes, OtherLevel, levelsWithQuizzes } from '@/components/skilliq/OtherLevel';
-import { QuizList } from '@/components/skilliq/QuizList';
+import { levelsWithQuizzes, otherBoard, ownBoard, suggested } from '@/components/skilliq/levels';
+import { QuizBoard } from '@/components/skilliq/QuizBoard';
 import { QuizResult } from '@/components/skilliq/QuizResult';
 import { QuizRunner, RunnerSkeleton } from '@/components/skilliq/QuizRunner';
 import { useQuizChapters } from '@/components/skilliq/useQuizChapters';
 import { quizDecouvert, quizDejaDecouvert } from '@/components/skilliq/annonce';
 import { t } from '@/i18n';
 import {
-  isFresh, quizKey, safeReturn, stageOf, takenOn, typeOf, type ActiveQuiz, type CorrectionItem, type QuizChapter, type QuizEnCours,
+  quizKey, safeReturn, takenOn, typeOf, type ActiveQuiz, type CorrectionItem, type QuizEnCours,
   type QuizQuestion, type QuizType, type SkillAssessment,
 } from '@/components/skilliq/types';
 
@@ -41,58 +35,32 @@ import {
 const typeParam = (v: string | null): QuizType => (v === 'approfondissement' ? 'approfondissement' : 'cours');
 
 /** Page sur /skill-iq ; simple colonne quand le composant est affiché dans le profil (?tab=skilliq). */
-const Shell: React.FC<{ narrow?: boolean; children: React.ReactNode }> = ({ narrow = false, children }) => {
+const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
   if (!pathname.startsWith('/skill-iq')) return <div className="flex flex-col">{children}</div>;
-  return <Page width={narrow ? 'narrow' : 'default'}>{children}</Page>;
+  return <Page width="max">{children}</Page>;
 };
 
-const Header: React.FC<{ subtitle?: string }> = ({ subtitle }) => (
+const Header: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => (
   <div data-tour="skilliq-hero">
-    <PageHeader eyebrow={t('Mon suivi')} title={t('Quiz par chapitre')} subtitle={subtitle} />
+    <PageHeader title={t('Quiz par chapitre')} actions={actions} />
   </div>
 );
 
-/** Squelette à la forme de la page : l'encadré du quiz à faire, puis la liste des chapitres. */
+/** Squelette des deux pages : le cadre à deux colonnes. */
 const PageSkeleton: React.FC = () => (
-  <div role="status" aria-label={t('Chargement')} className="flex animate-pulse flex-col gap-8 motion-reduce:animate-none">
-    <div className="rounded-2xl border border-line bg-white">
-      <div className="flex items-center gap-5 p-5 sm:p-6">
-        <div className="hidden h-12 w-12 shrink-0 rounded-2xl bg-[#efece6] sm:block" />
-        <div className="min-w-0 flex-1">
-          <div className="h-3 w-24 rounded bg-[#f2f1ee]" />
-          <div className="mt-2.5 h-5 w-2/3 max-w-xs rounded bg-[#efece6]" />
-          <div className="mt-2.5 h-3 w-1/2 max-w-[14rem] rounded bg-[#f2f1ee]" />
-        </div>
-        <div className="hidden h-11 w-36 shrink-0 rounded-xl bg-[#efece6] sm:block" />
-      </div>
-      <div className="border-t border-line px-5 py-4 sm:px-6"><div className="h-3 w-2/3 max-w-md rounded bg-[#f2f1ee]" /></div>
-    </div>
-    <div className="rounded-2xl border border-line bg-white">
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className="flex items-center gap-4 border-t border-line px-5 py-4 first:border-t-0">
-          <div className="h-3 w-4 shrink-0 rounded bg-[#f2f1ee]" />
-          <div className="h-4 flex-1 rounded bg-[#efece6]" style={{ maxWidth: `${14 + ((i * 5) % 9)}rem` }} />
-          <div className="ms-auto h-8 w-28 shrink-0 rounded-full bg-[#f2f1ee]" />
+  <div role="status" aria-label={t('Chargement')} className="animate-pulse overflow-hidden rounded-2xl border border-line bg-surface motion-reduce:animate-none xl:grid xl:grid-cols-[minmax(22rem,5fr)_8fr]">
+    <div className="bg-paper xl:border-e xl:border-line">
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+        <div key={i} className="flex h-14 items-center gap-4 border-b border-line px-5">
+          <div className="h-6 w-8 shrink-0 rounded bg-line/70" />
+          <div className="h-4 rounded bg-line/70" style={{ width: `${8 + ((i * 5) % 9)}rem` }} />
         </div>
       ))}
     </div>
-  </div>
-);
-
-/** Dernier résultat en cours de chargement : la forme de l'écran de résultat. */
-const ResultSkeleton: React.FC = () => (
-  <div className="mx-auto flex w-full max-w-3xl flex-col gap-5" role="status" aria-label={t('Chargement')}>
-    <div className="h-10 w-40 rounded-lg" />
-    <div className="animate-pulse rounded-3xl border border-line bg-white p-6 sm:p-8">
-      <div className="h-3 w-40 rounded bg-[#f2f1ee]" />
-      <div className="mt-3 h-8 w-2/3 rounded bg-[#efece6]" />
-      <div className="mt-7 flex items-center gap-8">
-        <div className="h-[136px] w-[136px] rounded-full bg-[#f2f1ee]" />
-        <div className="hidden flex-1 grid-cols-4 gap-6 sm:grid">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 rounded bg-[#f2f1ee]" />)}
-        </div>
-      </div>
+    <div className="hidden p-8 xl:block">
+      <div className="h-8 w-1/2 rounded bg-line/70" />
+      <div className="mt-10 grid grid-cols-2 gap-4"><div className="h-48 rounded-xl border border-line" /><div className="h-48 rounded-xl border border-line" /></div>
     </div>
   </div>
 );
@@ -157,14 +125,12 @@ const QuizPage: React.FC<{ user: User; onRetry: () => void }> = ({ user, onRetry
   // Barre de niveaux : null = mon niveau (par défaut), sinon un autre niveau choisi par l'élève.
   const [view, setView] = useState<number | null>(null);
   const [taxonomy, setTaxonomy] = useState<TaxonomyLevel[] | null>(null);
-  const student = !isTeacher && !!(data.level ?? profileLevel(user));
   useEffect(() => {
-    if (!student) return;
     let alive = true;
     getTaxonomy().then((t) => { if (alive) setTaxonomy(t); }).catch(() => { if (alive) setTaxonomy([]); });
     return () => { alive = false; };
-  }, [student]);
-  const otherLevels = useMemo(() => levelsWithQuizzes(taxonomy ?? [], data.availableAll, data.deepAll, data.level?.id ?? null),
+  }, []);
+  const levels = useMemo(() => levelsWithQuizzes(taxonomy ?? [], data.availableAll, data.deepAll, data.level?.id ?? null),
     [taxonomy, data.availableAll, data.deepAll, data.level?.id]);
 
   useEffect(() => {
@@ -231,13 +197,6 @@ const QuizPage: React.FC<{ user: User; onRetry: () => void }> = ({ user, onRetry
     window.scrollTo({ top: 0 });
   };
 
-  const fromChapter = (c: QuizChapter, type: QuizType = 'cours'): ActiveQuiz => ({ id: c.id, name: c.name,
-    subject: c.subject ?? c.subfield, hub_url: c.hub_url, levelId: data.level?.id ?? null, type });
-  const startChapter = (c: QuizChapter, type: QuizType) => {
-    const q = fromChapter(c, type);
-    if (enCours[quizKey(q.levelId, c.id, type)]) start(q); else if (stageOf(c, type).taken) redo(q); else start(q);
-  };
-
   /** Questions prêtes de l'approfondissement de ce chapitre, à ce niveau (0 : pas encore). */
   const deepReady = (q: ActiveQuiz) => {
     const own = data.level?.id ?? null;
@@ -287,13 +246,13 @@ const QuizPage: React.FC<{ user: User; onRetry: () => void }> = ({ user, onRetry
   /* ─────────── Un quiz : passage, puis résultat ─────────── */
   if (active) {
     return (
-      <Shell narrow>
+      <Shell>
         {result ? (
           <QuizResult quiz={active} result={result} questions={questions ?? []} retour={retour} dernier={dernier === 'ok'}
             onRedo={() => redo(active)} onBack={close}
             onDeep={typeOf(active) === 'cours' && deepReady(active) > 0 ? () => startDeep(active) : undefined} />
         ) : dernier === 'charge' ? (
-          <ResultSkeleton />
+          <PageSkeleton />
         ) : dernier === 'echec' ? (
           <div className="mx-auto w-full max-w-2xl">
             <EmptyState tone="gold" icon={Hourglass} title={t('Le résultat n’a pas pu se charger')}
@@ -319,48 +278,33 @@ const QuizPage: React.FC<{ user: User; onRetry: () => void }> = ({ user, onRetry
   }
 
   /* ─────────── La page ─────────── */
-  const level = data.level ?? profileLevel(user);
-  const variant = isTeacher ? 'teacher' : level ? 'student' : 'no-level';
-  const hasHere = variant === 'student' && data.ready.length > 0;
-  // Professeur ou élève sans niveau : les quiz de tous les niveaux, choisis par niveau.
-  const browse = variant !== 'student' && data.elsewhere > 0;
-  const other = (
-    <OtherLevel availableByLevel={data.availableAll} deepByLevel={data.deepAll} mine={data.mine} fresh={data.fresh}
-      excludeLevelId={data.level?.id ?? null} standalone={browse}
-      enCours={enCours} onStart={(q, again) => (again ? redo : start)(q)} onView={showLast} />
-  );
+  const own = data.level ?? profileLevel(user);
+  const variant = isTeacher ? 'teacher' : own ? 'student' : 'no-level';
+  // Élève : son niveau d'abord ; professeur ou élève sans niveau : le premier niveau qui a des quiz.
+  const other = levels.find((l) => l.id === (view ?? (own ? null : levels[0]?.id)) && l.id !== data.level?.id) ?? null;
+  const board = other ? otherBoard(other, data, enCours) : ownBoard(data, enCours);
+  const first = suggested(board, other ? null : data.next ?? data.redo);
+  const shownId = other?.id ?? data.level?.id ?? null;
 
-  // Élève : niveaux au choix dès qu'un autre niveau a des quiz ; le sien est montré d'abord.
-  const levelBar = variant === 'student' && otherLevels.length > 0;
-  const shown = levelBar ? otherLevels.find((l) => l.id === view) ?? null : null;
+  const levelBar = levels.length > 1 && !data.loading ? (
+    <div role="tablist" aria-label={t('Niveau des quiz')} data-tour="skilliq-choix-niveau"
+      className="grid w-full grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 sm:flex sm:w-auto">
+      {levels.map((l) => {
+        const on = l.id === shownId;
+        return (
+          <button key={l.id} type="button" role="tab" aria-selected={on} onClick={() => setView(l.id)}
+            className={`min-h-10 whitespace-nowrap rounded-lg px-2 text-[13px] sm:px-4 sm:text-[13.5px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 ${
+              on ? 'bg-ink text-paper' : 'text-ink-soft hover:bg-paper hover:text-ink'}`}>
+            {l.name}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
 
   return (
     <Shell>
-      <Header />
-
-      {levelBar && !data.loading && (
-        <div role="tablist" aria-label={t('Niveau des quiz')} className="mb-5 flex flex-wrap items-center gap-2" data-tour="skilliq-choix-niveau">
-          <button type="button" role="tab" aria-selected={!shown} onClick={() => setView(null)}
-            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition-colors ${
-              !shown ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
-            {t('Mon niveau')}{level ? <span className={`font-normal ${!shown ? 'text-white/70' : 'text-ink-faint'}`}>· {level.name}</span> : null}
-          </button>
-          {otherLevels.map((l) => {
-            const on = shown?.id === l.id;
-            const hasNew = l.subjects.some((s) => s.chapters.some((c) => (['cours', 'approfondissement'] as const).some((type) =>
-              isFresh(data.fresh[quizKey(l.id, c.id, type)], takenOn(data.mine, c.id, l.id, undefined, type)))));
-            return (
-              <button key={l.id} type="button" role="tab" aria-selected={on} onClick={() => setView(l.id)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition-colors ${
-                  on ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-soft hover:border-[#cfc9bf] hover:text-ink'}`}>
-                {l.name}
-                <span className={`fd-nums text-[11.5px] ${on ? 'text-white/70' : 'text-ink-faint'}`}>{l.count}</span>
-                {hasNew && <span className="h-2 w-2 rounded-full bg-gold" aria-label={t('nouveau quiz')} />}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <Header actions={levelBar} />
 
       {data.failed && (
         <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-[#f0d5d1] bg-[#fbecea] px-4 py-3">
@@ -371,30 +315,20 @@ const QuizPage: React.FC<{ user: User; onRetry: () => void }> = ({ user, onRetry
 
       {missing && <MissingBanner chapter={missing} retour={retour} onClose={() => setMissing(null)} />}
 
-      {data.loading ? <PageSkeleton />
-        : shown ? (
-          <LevelQuizzes fixedLevelId={shown.id} availableByLevel={data.availableAll} deepByLevel={data.deepAll} mine={data.mine} fresh={data.fresh}
-            enCours={enCours} onStart={(q, again) => (again ? redo : start)(q)} onView={showLast} />
-        ) : hasHere ? (
-          <QuizList data={data} enCours={enCours} onStart={startChapter} onView={(c, type) => showLast(fromChapter(c, type))}>
-            {data.elsewhere > 0 && !levelBar && other}
-          </QuizList>
-        ) : browse ? (
-          <Section id="tous-les-quiz" title={t('Choisis un niveau')}
-            hint={variant === 'no-level' ? (
-              <>
-                <Link to={`/profile/${encodeURIComponent(user.username)}/edit#scolarite`} className="font-semibold text-brand-hover hover:underline">{t('Indique ton niveau')}</Link>
-                {' '}{t('pour voir directement tes quiz.')}
-              </>
-            ) : undefined}>
-            <div data-tour="skilliq-niveaux">{other}</div>
-          </Section>
+      {variant === 'no-level' && !data.loading && (
+        <p className="mb-4 text-[13.5px] text-ink-soft">
+          <Link to={`/profile/${encodeURIComponent(user.username)}/edit#scolarite`} className="font-semibold text-brand-hover hover:underline">{t('Indique ton niveau')}</Link>
+          {' '}{t('pour voir directement tes quiz.')}
+        </p>
+      )}
+
+      {data.loading || (!own && taxonomy === null) ? <PageSkeleton />
+        : first ? (
+          <QuizBoard key={shownId} board={board} levelId={shownId} levelName={other?.name ?? own?.name ?? ''} first={first}
+            onStart={(q, again) => (again ? redo : start)(q)} onView={showLast} />
         ) : (
-          <div className="flex flex-col gap-3">
-            <ComingSoon variant={variant} fragile={data.fragile} exercisesHref={exercisesHome(user)}
-              chapters={data.chapters} levelName={level?.name ?? null} username={user.username} quiet={!!missing} />
-            {variant === 'student' && data.elsewhere > 0 && !levelBar && other}
-          </div>
+          <ComingSoon variant={variant} fragile={data.fragile} exercisesHref={exercisesHome(user)}
+            chapters={data.chapters} levelName={own?.name ?? null} username={user.username} quiet={!!missing} />
         )}
     </Shell>
   );
