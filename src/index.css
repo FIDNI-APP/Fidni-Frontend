@@ -33,6 +33,14 @@ body {
    katex.min.css (TipTapRenderer) ; Times à défaut. Un peu plus grande : elle paraît plus petite que la police du site. */
 .fd-latex { font-family: KaTeX_Main, "Latin Modern Roman", "Times New Roman", serif; font-size: 1.08em; }
 
+/* Papier quadrillé (en-tête d'un chapitre de quiz, 23/12/2026) : carreaux de 24 px, filets très pâles. */
+.fd-quadrille {
+  background-color: rgb(var(--c-surface));
+  background-image: linear-gradient(rgb(var(--c-line) / .55) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--c-line) / .55) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+}
+
 .fd-card {
   background: #fff;
   border: 1px solid #e7e3dc;

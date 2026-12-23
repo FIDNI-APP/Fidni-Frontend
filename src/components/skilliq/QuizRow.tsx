@@ -1,5 +1,5 @@
 // Petits éléments communs des quiz : écart avec le passage précédent, étiquettes « Nouveau » et « Chapitre
-// approfondi », explication d'une question corrigée. Les chapitres eux-mêmes sont des lignes (ChapterRows.tsx).
+// approfondi », explication d'une question corrigée. Les chapitres sont dans QuizBoard.tsx.
 import React from 'react';
 import { Award } from 'lucide-react';
 import { t } from '@/i18n';
@@ -17,12 +17,12 @@ export const ExplanationBox: React.FC<{ text?: string; theoremes?: string[]; id?
       {text && (
         <>
           <h3 className="text-sm font-semibold text-ink">{t('Explication')}</h3>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft"><MathText text={text} className="fd-latex" /></p>
+          <p className="mt-1.5 text-[15px] leading-[1.9] text-ink-soft"><MathText text={text} /></p>
         </>
       )}
       {theoremes.length > 0 && (
         <p className={`flex flex-wrap gap-1.5 ${text ? 'mt-3' : ''}`}>
-          {theoremes.map((th) => <span key={th} className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11.5px] font-medium text-ink-soft">{th}</span>)}
+          {theoremes.map((th) => <span key={th} className="rounded-md bg-paper px-2 py-0.5 text-[12px] font-medium text-ink-soft ring-1 ring-line">{th}</span>)}
         </p>
       )}
     </section>

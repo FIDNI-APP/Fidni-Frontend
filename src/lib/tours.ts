@@ -345,11 +345,11 @@ export const TOURS: Tour[] = [
     id: 'skilliq',
     match: /^\/skill-iq\/?$/,
     requires: 'skilliq-niveaux',
-    version: 5, // 10/11/2026 : chapitres en liste, dans l’ordre du programme (avant : cartes rangées par thème)
+    version: 6, // 23/12/2026 : les chapitres à gauche, le chapitre choisi à droite
     steps: [
-      { target: 'skilliq-hero', title: 'Quiz par chapitre', body: 'Des questions chronométrées, corrigées tout de suite.' },
+      { target: 'skilliq-hero', title: 'Quiz par chapitre', body: 'Des questions corrigées une par une.' },
       { target: 'skilliq-choix-niveau', title: 'Ton niveau, ou un autre', body: 'Tu peux aussi faire les quiz d’un autre niveau.' },
-      { target: 'skilliq-niveaux', title: 'Tous tes quiz', body: 'Un quiz par chapitre. Clique sur ton score pour revoir ta correction.' },
+      { target: 'skilliq-niveaux', title: 'Choisis un chapitre', body: 'Clique sur un chapitre : ses quiz et tes résultats s’affichent.' },
     ],
   },
 

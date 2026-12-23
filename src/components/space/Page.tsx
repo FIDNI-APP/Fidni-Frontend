@@ -14,9 +14,9 @@ import { Check, ChevronDown, ChevronLeft } from 'lucide-react';
 import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { t } from '@/i18n';
 
-type Width = 'narrow' | 'default' | 'wide' | 'full';
-// full : listes de cartes (3 colonnes sur grand écran).
-const WIDTH: Record<Width, string> = { narrow: 'max-w-3xl', default: 'max-w-5xl', wide: 'max-w-6xl', full: 'max-w-7xl' };
+type Width = 'narrow' | 'default' | 'wide' | 'full' | 'max';
+// full : listes de cartes (3 colonnes sur grand écran) ; max : toute la largeur (quiz).
+const WIDTH: Record<Width, string> = { narrow: 'max-w-3xl', default: 'max-w-5xl', wide: 'max-w-6xl', full: 'max-w-7xl', max: 'max-w-[100rem]' };
 
 /** Fond papier, colonne centrée, marges régulières (téléphone : 16 px). */
 export const Page: React.FC<{ width?: Width; children: React.ReactNode; className?: string }> = ({
