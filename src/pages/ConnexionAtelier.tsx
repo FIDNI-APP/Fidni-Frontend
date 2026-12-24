@@ -38,7 +38,7 @@ export default function ConnexionAtelier() {
       : !user ? <><p className="mt-4">Connecte-toi avec le compte qui te donne accès à Pilotage.</p>
         <button className={action} onClick={() => { setInitialTab('login'); openModal('atelier'); }}>Me connecter à Fidni</button></>
       : !user.is_superuser ? <p className="mt-4">Ce compte n’a pas accès à Pilotage. Utilise le compte qui te sert à valider les brouillons.</p>
-      : <><p className="mt-4">L’atelier de ce PC pourra vérifier tes fiches et les déposer dans « À valider ». Tu décideras de leur publication sur Fidni.</p>
+      : <><p className="mt-4">L’atelier de ce PC pourra lire les contenus et les résultats des élèves (sans leurs noms), et déposer tes fiches dans « À valider ». Rien n’est publié sans toi.</p>
         <button className={action} disabled={busy} onClick={autoriser}>{busy ? 'Connexion en cours…' : 'Connecter cet ordinateur'}</button>
         {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}</>}
   </main>;
